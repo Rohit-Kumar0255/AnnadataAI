@@ -1,0 +1,6 @@
+tensorflow==2.22.0
+numpy==2.5.5
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+opencv-python-headless==5.1.0.95
+Pillow==13.0.0

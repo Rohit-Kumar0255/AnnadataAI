@@ -1,11 +1,11 @@
-const axios = require('axios');
-const fs = require('fs');
-const path = require('path');
-const env = require('../config/env');
+const axios = require("axios");
+const fs = require("fs");
+const env = require("../config/env");
 
 /**
- * AnnadataAI Python Microservice Communication Service
- * Handles server-to-server inference calls for leaf disease classification and severity calculation.
+ * AnnadataAI Python AI Inference Service
+ * Sends image data as Base64 so separate Render services
+ * do not need to share a local filesystem.
  */
 class AIService {
   constructor() {
@@ -13,62 +13,82 @@ class AIService {
   }
 
   /**
-   * Health check to confirm Python microservice availability
+   * Check Python AI service health.
    */
   async checkHealth() {
     try {
-      const response = await axios.get(`${this.baseUrl}/health`, { timeout: 3000 });
+      const response = await axios.get(`${this.baseUrl}/health`, {
+        timeout: 10000,
+      });
+
       return {
         online: true,
-        data: response.data
+        data: response.data,
       };
     } catch (err) {
       return {
         online: false,
-        error: `Python AI service unreachable at ${this.baseUrl}: ${err.message}`
+        error: `Python AI service unreachable at ${this.baseUrl}: ${err.message}`,
       };
     }
   }
 
   /**
-   * Executes AI prediction by transmitting the image file path to Python service
-   * @param {string} localImagePath Absolute or relative path to image on disk
-   * @returns {Promise<Object>} Diagnosis and severity payload
+   * Send image to Python service using Base64.
+   * @param {string} localImagePath Uploaded image path on backend.
    */
   async predictImage(localImagePath) {
-    if (!fs.existsSync(localImagePath)) {
-      throw new Error(`Image file not found on disk at: ${localImagePath}`);
-    }
-
     try {
-      const absolutePath = path.resolve(localImagePath);
-      
+      if (!fs.existsSync(localImagePath)) {
+        throw new Error(`Image file not found: ${localImagePath}`);
+      }
+
+      const imageBuffer = await fs.promises.readFile(localImagePath);
+
+      if (!imageBuffer.length) {
+        throw new Error("Uploaded image is empty.");
+      }
+
+      const imageBase64 = imageBuffer.toString("base64");
+
       const response = await axios.post(
         `${this.baseUrl}/predict`,
-        { image_path: absolutePath },
         {
-          headers: { 'Content-Type': 'application/json' },
-          timeout: 20000
-        }
+          image_base64: imageBase64,
+        },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+          timeout: 120000,
+          maxBodyLength: 10 * 1024 * 1024,
+        },
       );
 
       return response.data;
     } catch (err) {
       if (err.response) {
         throw new Error(
-          `AI Inference service returned error ${err.response.status}: ${JSON.stringify(
-            err.response.data
-          )}`
+          `AI service returned error ${err.response.status}: ${JSON.stringify(
+            err.response.data,
+          )}`,
         );
-      } else if (err.request) {
-        const connError = new Error(
-          `Failed to connect to Python AI Inference service at ${this.baseUrl}. Please ensure python_service/app.py is running.`
-        );
-        connError.statusCode = 503;
-        throw connError;
-      } else {
-        throw new Error(`Error preparing AI inference request: ${err.message}`);
       }
+
+      if (err.code === "ECONNABORTED") {
+        throw new Error("AI prediction timed out. Please try again.");
+      }
+
+      if (err.request) {
+        const connectionError = new Error(
+          `Cannot connect to Python AI service at ${this.baseUrl}.`,
+        );
+
+        connectionError.statusCode = 503;
+        throw connectionError;
+      }
+
+      throw new Error(`AI inference error: ${err.message}`);
     }
   }
 }

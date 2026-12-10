@@ -29,6 +29,7 @@ const REQUIRED_ASSETS = [
   'js/auth.js',
   'js/ui.js',
   'images/multicrop-logo.svg',
+  'images/favicon.svg',
   'images/annadata-icons.svg',
   'data/india-states-districts.json',
   'data/README.md',
@@ -127,6 +128,7 @@ REQUIRED_PAGES.forEach((page, idx) => {
     assert(content.includes('js/i18n.js'), `${page} must load shared language selection`);
     assert(content.includes('js/ui.js'), `${page} must include shared UI icon handling`);
     assert(content.includes('images/multicrop-logo.svg'), `${page} must use the multi-crop brand logo`);
+    assert(content.includes('images/favicon.svg'), `${page} must include the browser tab favicon`);
     for (const match of content.matchAll(/data-i18n(?:-html|-placeholder|-title|-aria)?="([a-z][a-z0-9_]*)"/g)) {
       Object.keys(languageKeys).forEach(language => {
         assert(languageKeys[language].has(match[1]), `${page} translation ${match[1]} is missing for ${language}`);

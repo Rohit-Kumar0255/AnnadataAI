@@ -1,4 +1,4 @@
-"""
+﻿"""
 AnnadataAI - Python AI Inference Microservice
 Author: Senior AI/ML Engineer
 Framework: FastAPI + Uvicorn
@@ -130,6 +130,6 @@ async def predict_disease_and_severity(req: Optional[PredictionRequest] = None, 
             os.remove(target_path)
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PYTHON_SERVICE_PORT", 5001))
-    print(f"[PYTHON SERVICE] Starting Uvicorn on 127.0.0.1:{port}...", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
+    port = int(os.environ.get("PORT", os.environ.get("PYTHON_SERVICE_PORT", 5001)))
+    print(f"[PYTHON SERVICE] Starting Uvicorn on 0.0.0.0:{port}...", flush=True)
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
