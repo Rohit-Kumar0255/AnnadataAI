@@ -3,14 +3,15 @@ const { WeatherAlert } = require('../models');
 
 /**
  * Get comprehensive weather intelligence & disease risks
- * GET /api/weather/intelligence?district=Nashik&lat=19.99&lon=73.78
+ * GET /api/weather/intelligence?district=Nashik&state=Maharashtra&lat=19.99&lon=73.78
  */
 const getWeatherIntelligence = async (req, res, next) => {
   try {
     const district = req.query.district || (req.user ? req.user.district : 'Nashik');
+    const state = req.query.state || (req.user ? req.user.state : undefined);
     const { lat, lon } = req.query;
 
-    const intelligence = await weatherService.getWeatherIntelligence(district, lat, lon);
+    const intelligence = await weatherService.getWeatherIntelligence(district, lat, lon, state);
 
     return res.status(200).json({
       success: true,

@@ -35,6 +35,19 @@ class AnnadataPredictor:
             
         self.class_mapping = self.model_cfg["class_mapping"]
         self.id_to_class = self.model_cfg["id_to_class"]
+
+        output_classes = self.model.output_shape[-1]
+        if output_classes != self.model_cfg["num_classes"]:
+            raise ValueError(
+                f"Model outputs {output_classes} classes, but model_config.json "
+                f"declares {self.model_cfg['num_classes']}."
+            )
+        expected_ids = set(range(self.model_cfg["num_classes"]))
+        if set(self.class_mapping.values()) != expected_ids:
+            raise ValueError("model_config.json class_mapping IDs must be contiguous and match num_classes.")
+        if any(self.id_to_class.get(str(class_id)) != class_name
+               for class_name, class_id in self.class_mapping.items()):
+            raise ValueError("model_config.json id_to_class does not match class_mapping.")
         
         # Policy Thresholds
         self.high_thresh = 0.85

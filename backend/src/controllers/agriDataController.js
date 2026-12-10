@@ -37,6 +37,17 @@ const getCalendar = (req, res) => {
   res.status(200).json({ success: true, count: calendar.length, calendar });
 };
 
+const getSupportedCrops = (req, res) => {
+  const crops = agriDataService.getSupportedCrops();
+  res.status(200).json({ success: true, count: crops.length, crops });
+};
+
+const getAllTreatmentsCatalog = (req, res) => {
+  const crop = req.query.crop || null;
+  const treatments = agriDataService.getAllClassTreatments(crop);
+  res.status(200).json({ success: true, count: treatments.length, treatments });
+};
+
 const searchKnowledge = (req, res) => {
   const q = req.query.q || '';
   const results = agriDataService.searchKnowledge(q);
@@ -45,6 +56,8 @@ const searchKnowledge = (req, res) => {
 
 module.exports = {
   getOverview,
+  getSupportedCrops,
+  getAllTreatmentsCatalog,
   getExtendedDiseases,
   getPests,
   getFertilizers,

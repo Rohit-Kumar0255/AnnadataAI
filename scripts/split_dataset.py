@@ -265,6 +265,9 @@ def save_manifests_and_reports(train, val, test, conflicting_groups):
 def run_splitting_pipeline():
     records = build_dataset_records()
     records, conflicting = group_duplicates_and_prevent_leakage(records)
+    if conflicting:
+        records = [record for record in records if record["group_id"] not in conflicting]
+        print(f"[INFO] Removed {len(conflicting)} conflicting duplicate groups before splitting.")
     train, val, test = stratified_group_split(records)
     verify_zero_leakage(train, val, test)
     save_manifests_and_reports(train, val, test, conflicting)

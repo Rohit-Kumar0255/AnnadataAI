@@ -16,7 +16,7 @@ const CropRecordSchema = new mongoose.Schema(
     variety: {
       type: String,
       trim: true,
-      default: 'Pusa Ruby / Hybrid Tomato'
+      default: 'Standard Variety'
     },
     plotName: {
       type: String,

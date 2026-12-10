@@ -1,5 +1,76 @@
-const { DiseaseDiagnosis, CropRecord, RecoveryMonitoring, TreatmentRecord, WeatherAlert } = require('../models');
+const { DiseaseDiagnosis, CropRecord, RecoveryMonitoring, WeatherAlert } = require('../models');
 const agriDataService = require('./agriDataService');
+const treatmentService = require('./treatmentService');
+
+const CROP_ALIASES = [
+  { crop: 'Tomato', aliases: ['tomato', 'tamatar', 'टमाटर'] },
+  { crop: 'Potato', aliases: ['potato', 'aloo', 'आलू'] },
+  { crop: 'Apple', aliases: ['apple', 'seb', 'सेब'] },
+  { crop: 'Maize', aliases: ['maize', 'corn', 'makka', 'मक्का'] },
+  { crop: 'Grape', aliases: ['grape', 'grapes', 'angoor', 'अंगूर'] },
+  { crop: 'Pepper (Bell)', aliases: ['bell pepper', 'capsicum', 'shimla mirch', 'शिमला मिर्च'] },
+  { crop: 'Strawberry', aliases: ['strawberry', 'स्ट्रॉबेरी'] },
+  { crop: 'Peach', aliases: ['peach', 'aadu', 'आड़ू'] },
+  { crop: 'Cherry', aliases: ['cherry', 'चेरी'] },
+  { crop: 'Orange', aliases: ['orange', 'citrus', 'santra', 'संतरा'] },
+  { crop: 'Squash', aliases: ['squash', 'pumpkin', 'kaddu', 'कद्दू'] },
+  { crop: 'Soybean', aliases: ['soybean', 'soyabean', 'सोयाबीन'] },
+  { crop: 'Blueberry', aliases: ['blueberry', 'ब्लूबेरी'] },
+  { crop: 'Raspberry', aliases: ['raspberry', 'रास्पबेरी'] },
+  { crop: 'Wheat', aliases: ['wheat', 'गेहूं', 'गेंहू'] },
+  { crop: 'Rice', aliases: ['rice', 'paddy', 'चावल', 'धान'] },
+  { crop: 'Sugarcane', aliases: ['sugarcane', 'गन्ना'] },
+  { crop: 'Cotton', aliases: ['cotton', 'कपास'] },
+  { crop: 'Mango', aliases: ['mango', 'आम'] },
+  { crop: 'Chickpea', aliases: ['chickpea', 'chana', 'चना'] },
+  { crop: 'Mustard', aliases: ['mustard', 'sarson', 'सरसों'] },
+  { crop: 'Onion', aliases: ['onion', 'pyaz', 'प्याज'] }
+];
+
+function containsTerm(text, term) {
+  if (/^[a-z0-9 ]+$/i.test(term)) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
+    return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text);
+  }
+  return text.includes(term);
+}
+
+function getCropFromQuery(text) {
+  const query = String(text || '').toLowerCase();
+  const matches = CROP_ALIASES
+    .flatMap(entry => entry.aliases.map(alias => ({ crop: entry.crop, alias })))
+    .filter(entry => containsTerm(query, entry.alias))
+    .sort((a, b) => b.alias.length - a.alias.length);
+  return matches.length ? matches[0].crop : null;
+}
+
+function findTreatmentForQuery(query, cropName, treatments) {
+  if (!cropName) return null;
+  const cropTreatments = treatments.filter(item =>
+    String(item.cropName || '').toLowerCase() === cropName.toLowerCase()
+  );
+  const queryWords = String(query || '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(/\s+/)
+    .map(word => word.replace(/s$/, ''));
+  const markers = new Set(['blight', 'scab', 'rust', 'rot', 'spot', 'mildew', 'mosaic', 'curl', 'wilt', 'virus', 'canker', 'scorch', 'bacterial', 'fungal']);
+
+  let bestMatch = null;
+  let bestScore = 0;
+  for (const item of cropTreatments) {
+    const diseaseName = String(item.diseaseName || '').split('___').pop().replace(/_/g, ' ').toLowerCase();
+    const words = diseaseName.split(/[^a-z0-9]+/).filter(word => word.length > 2);
+    if (!words.some(word => markers.has(word) && queryWords.includes(word))) continue;
+    const score = words.reduce((total, word) =>
+      total + (markers.has(word) && queryWords.includes(word) ? 2 : (queryWords.includes(word) ? 1 : 0)), 0
+    );
+    if (score > bestScore) {
+      bestMatch = item;
+      bestScore = score;
+    }
+  }
+  return bestScore ? bestMatch : null;
+}
 
 /**
  * AnnadataAI - Conversational Engine & Natural Language Understanding
@@ -7,20 +78,20 @@ const agriDataService = require('./agriDataService');
  */
 class ConversationEngine {
   constructor() {
-    this.supportedLanguages = ['en', 'hi', 'mr'];
+    this.supportedLanguages = ['en', 'hi', 'hl', 'mr'];
   }
 
   /**
    * Detects language from query text or falls back to user preference
    */
   detectLanguage(text, preferredLang = 'en') {
-    if (!text) return preferredLang;
+    if (preferredLang === 'hl' || preferredLang === 'mr') return preferredLang;
     // Check for Devanagari script (Hindi / Marathi)
     const devanagariRegex = /[\u0900-\u097F]/;
-    if (devanagariRegex.test(text)) {
-      return preferredLang === 'mr' ? 'mr' : 'hi';
+    if (text && devanagariRegex.test(text)) {
+      return 'hi';
     }
-    return preferredLang || 'en';
+    return ['en', 'hi'].includes(preferredLang) ? preferredLang : 'en';
   }
 
   /**
@@ -29,10 +100,8 @@ class ConversationEngine {
   classifyIntent(text) {
     const q = text.toLowerCase();
 
-    // 1. Out of Scope Check (Unrelated crops or topics)
+    // Keep agricultural questions in scope; only reject clearly unrelated topics.
     const outOfScopeKeywords = [
-      'wheat', 'rice', 'paddy', 'sugarcane', 'cotton', 'apple', 'mango',
-      'गेहूं', 'चावल', 'धान', 'गन्ना', 'कपास', 'आम',
       'crypto', 'bitcoin', 'stock', 'weather in london', 'movie', 'cricket', 'politics'
     ];
     for (const kw of outOfScopeKeywords) {
@@ -72,6 +141,10 @@ class ConversationEngine {
       q.includes('kcc') ||
       q.includes('helpline') ||
       q.includes('soil health card') ||
+      q.includes('yojana') ||
+      q.includes('yojna') ||
+      q.includes('sarkari') ||
+      q.includes('bima') ||
       q.includes('योजना') ||
       q.includes('बीमा') ||
       q.includes('सब्सिडी') ||
@@ -90,6 +163,9 @@ class ConversationEngine {
       q.includes('arka rakshak') ||
       q.includes('pusa ruby') ||
       q.includes('abhinav') ||
+      q.includes('kismein') ||
+      q.includes('kism') ||
+      q.includes('beej') ||
       q.includes('किस्म') ||
       q.includes('बीज') ||
       q.includes('हाइब्रिड') ||
@@ -111,6 +187,9 @@ class ConversationEngine {
       q.includes('boron') ||
       q.includes('blossom') ||
       q.includes('fertigation') ||
+      q.includes('khad') ||
+      q.includes('khaad') ||
+      q.includes('urvarak') ||
       q.includes('खाद') ||
       q.includes('उर्वरक') ||
       q.includes('पोषण') ||
@@ -132,6 +211,10 @@ class ConversationEngine {
       q.includes('leaf miner') ||
       q.includes('aphid') ||
       q.includes('sticky trap') ||
+      q.includes('keet') ||
+      q.includes('keeda') ||
+      q.includes('safed makkhi') ||
+      q.includes('illie') ||
       q.includes('सफेद मक्खी') ||
       q.includes('इल्ली') ||
       q.includes('कीट') ||
@@ -154,7 +237,9 @@ class ConversationEngine {
       q.includes('लीफ कर्ल') ||
       q.includes('उकठा') ||
       q.includes('मुरझा') ||
-      q.includes('वायरस')
+      q.includes('वायरस') ||
+      q.includes('murjha') ||
+      q.includes('patta marod')
     ) {
       return { intent: 'extended_disease_inquiry', confidence: 0.90 };
     }
@@ -169,6 +254,10 @@ class ConversationEngine {
       q.includes('drip') ||
       q.includes('mulch') ||
       q.includes('soil') ||
+      q.includes('mitti') ||
+      q.includes('sinchai') ||
+      q.includes('paani') ||
+      q.includes('fasal rotation') ||
       q.includes('खरीफ') ||
       q.includes('रबी') ||
       q.includes('सिंचाई') ||
@@ -187,7 +276,9 @@ class ConversationEngine {
       q.includes('बचाव') ||
       q.includes('सुरक्षा') ||
       q.includes('रोकने') ||
-      q.includes('प्रतिबंध')
+      q.includes('प्रतिबंध') ||
+      q.includes('bachav') ||
+      q.includes('roktham')
     ) {
       return { intent: 'prevention_inquiry', confidence: 0.90 };
     }
@@ -201,7 +292,10 @@ class ConversationEngine {
       q.includes('मात्रा') ||
       q.includes('कितनी दवा') ||
       q.includes('कितना डालना') ||
-      q.includes('प्रमाण')
+      q.includes('प्रमाण') ||
+      q.includes('matra') ||
+      q.includes('kitni dawa') ||
+      q.includes('kitna spray')
     ) {
       return { intent: 'dosage_inquiry', confidence: 0.90 };
     }
@@ -219,7 +313,10 @@ class ConversationEngine {
       q.includes('कीटनाशक') ||
       q.includes('फफूंदनाशक') ||
       q.includes('छिड़काव') ||
-      q.includes('औषध')
+      q.includes('औषध') ||
+      q.includes('dawa') ||
+      q.includes('ilaaj') ||
+      q.includes('upchar')
     ) {
       return { intent: 'treatment_inquiry', confidence: 0.88 };
     }
@@ -235,6 +332,15 @@ class ConversationEngine {
       q.includes('rot') ||
       q.includes('curl') ||
       q.includes('dying') ||
+      q.includes('rust') ||
+      q.includes('scab') ||
+      q.includes('mildew') ||
+      q.includes('mosaic') ||
+      q.includes('canker') ||
+      q.includes('daag') ||
+      q.includes('peele patte') ||
+      q.includes('sukh rahe') ||
+      q.includes('murjha rahe') ||
       q.includes('पीले') ||
       q.includes('धब्बे') ||
       q.includes('सूख') ||
@@ -254,6 +360,10 @@ class ConversationEngine {
       q.includes('humidity') ||
       q.includes('temperature') ||
       q.includes('fungal risk') ||
+      q.includes('mausam') ||
+      q.includes('barish') ||
+      q.includes('baarish') ||
+      q.includes('nami') ||
       q.includes('मौसम') ||
       q.includes('बारिश') ||
       q.includes('तापमान') ||
@@ -337,6 +447,127 @@ class ConversationEngine {
       .trim();
   }
 
+  buildCropAwareReply(cropName, intent, treatment, lang) {
+    const isHindi = lang === 'hi' || lang === 'mr';
+    const crop = cropName || (isHindi ? 'आपकी फसल' : 'your crop');
+    const diseaseIntents = [
+      'symptom_inquiry', 'extended_disease_inquiry', 'prevention_inquiry',
+      'dosage_inquiry', 'treatment_inquiry'
+    ];
+
+    if (treatment && diseaseIntents.includes(intent)) {
+      const name = treatment.commonNameEn || treatment.commonName || treatment.diseaseName;
+      const symptoms = (treatment.symptoms || []).slice(0, 3).map(item => `• ${item}`).join('\n');
+      const organic = treatment.organicRemedy || {};
+      const chemical = treatment.chemicalRemedy || {};
+      if (isHindi) {
+        return `🌱 **${crop} — ${name} ke liye verified guidance:**\n\n` +
+          `• **Lakshan:** ${symptoms || 'Lakshan ko photo se verify karein.'}\n` +
+          `• **Jaivik upay:** ${organic.formulation || 'Field sanitation aur monitoring karein.'} ${organic.dosage || ''}\n` +
+          `• **Chemical option:** ${chemical.chemicalName || 'Specific option listed nahi hai.'} ${chemical.dosage || ''}\n` +
+          `• **Safety:** Label follow karein, protective gear pehnein aur harvest se pehle ${treatment.withdrawalDays || 0} din ka PHI follow karein.`;
+      }
+      return `🌱 **${crop} — verified guidance for ${name}:**\n\n` +
+        `• **Symptoms to check:** ${symptoms || 'Confirm symptoms with a clear crop photo.'}\n` +
+        `• **Organic option:** ${organic.formulation || 'Use field sanitation and regular scouting.'} ${organic.dosage || ''}\n` +
+        `• **Chemical option:** ${chemical.chemicalName || 'No specific option is listed.'} ${chemical.dosage || ''}\n` +
+        `• **Safety:** Follow the product label, wear protective gear, and observe the ${treatment.withdrawalDays || 0}-day pre-harvest interval.`;
+    }
+
+    if (intent === 'fertilizer_inquiry') {
+      return isHindi
+        ? `🌿 **${crop} ke nutrition ke liye:** Pehle soil test karayein; dose crop, soil, growth stage aur irrigation ke hisaab se badalti hai. Soil-test recommendation ke mutabik N-P-K dein, organic matter badhayein, aur bina test ke extra urea ya micronutrient na daalein. Crop stage, district aur soil report share karein to main zyada relevant guidance de sakta hoon.`
+        : `🌿 **Nutrition for ${crop}:** Start with a soil test. Fertilizer rates depend on crop, soil, growth stage, and irrigation. Follow the soil-test recommendation for N-P-K, build organic matter, and avoid extra urea or micronutrients without a diagnosis. Share the crop stage, district, and soil report for more relevant guidance.`;
+    }
+
+    if (intent === 'variety_inquiry') {
+      return isHindi
+        ? `${crop} ki variety chunne ke liye apna state/district, season aur paani ki availability batayein. Certified seed aur apne area ke liye recommended variety ko preference dein; ek hi variety har region ke liye best nahi hoti.`
+        : `To choose a ${crop} variety, share your state/district, season, and water availability. Prefer certified seed and varieties recommended for your area; one variety is not best for every region.`;
+    }
+
+    if (intent === 'pest_inquiry' || intent === 'symptom_inquiry' || intent === 'extended_disease_inquiry') {
+      return isHindi
+        ? `🔎 ${crop} ki problem identify karne ke liye affected plant ka clear photo, symptoms kab shuru hue, crop stage aur district share karein. Tab tak affected plants ko mark karein, field ko regularly inspect karein, aur bina pest/disease confirm kiye pesticide spray na karein.`
+        : `🔎 To identify the issue in ${crop}, share a clear photo, when symptoms began, crop stage, and district. Meanwhile, mark affected plants, inspect the field regularly, and avoid pesticide sprays until the pest or disease is confirmed.`;
+    }
+
+    if (intent === 'prevention_inquiry') {
+      return isHindi
+        ? `🛡️ ${crop} ke liye clean/certified seed, sahi spacing, field sanitation, crop rotation aur waterlogging se bachav par dhyan dein. Regular scouting se problem jaldi pakad mein aati hai.`
+        : `🛡️ For ${crop}, use clean/certified seed, suitable spacing, field sanitation, crop rotation, and good drainage. Regular scouting helps catch problems early.`;
+    }
+
+    if (intent === 'weather_inquiry') {
+      return isHindi
+        ? `🌦️ Weather aur spray/irrigation planning ke liye apna district, crop aur agle kuch din ka forecast batayein. Barish ya tez hawa mein spray na karein; paudhon ki nami aur mitti ki condition dekhkar irrigation plan karein.`
+        : `🌦️ Share your district, crop, and the forecast period for weather-based spray or irrigation planning. Avoid spraying during rain or strong winds, and plan irrigation based on soil moisture and crop needs.`;
+    }
+
+    return isHindi
+      ? `🌾 ${crop} ke baare mein main kheti, beej, mitti, khaad, sinchai, rog/keet, mausam aur yojnaon par madad kar sakta hoon. Apna specific sawaal, crop stage aur district batayein.`
+      : `🌾 I can help with ${crop}, including cultivation, seed, soil, fertilizer, irrigation, pests and diseases, weather, and schemes. Share your specific question, crop stage, and district.`;
+  }
+
+  buildHinglishReply({ intent, cropName, treatment, userDistrict }) {
+    const crop = cropName || 'aapki fasal';
+    const diseaseIntents = [
+      'symptom_inquiry', 'extended_disease_inquiry', 'prevention_inquiry',
+      'dosage_inquiry', 'treatment_inquiry'
+    ];
+
+    if (intent === 'out_of_scope') {
+      return `Main farming aur kheti se jude sawalon mein help karta hoon. Crypto, movies ya politics jaise non-farming topics mere scope mein nahi hain. Aap apni fasal, mitti, khaad, sinchai, rog/keet, mausam ya sarkari yojna ke baare mein pooch sakte hain.`;
+    }
+    if (intent === 'greeting') {
+      return `Namaste Kisan Bhai! 🙏 Main aapka AnnadataAI Kisan Sahayak hoon. Aap 14 supported crops ke rog, pest management, soil health, khaad, irrigation, seed varieties, weather, crop planning, recovery aur government schemes ke baare mein pooch sakte hain. Wheat, rice aur dusri faslon ke general farming sawal bhi pooch sakte hain. Apna crop, district aur crop stage batayein.`;
+    }
+    if (intent === 'scheme_inquiry') {
+      return `🏛️ Sarkari farming schemes ke liye PM-KISAN, PMFBY Fasal Bima, Kisan Credit Card aur PMKSY irrigation support check karein. Eligibility aur application process state ke hisaab se badal sakte hain, isliye official portal ya local Krishi Vigyan Kendra (KVK) se confirm karein. Kisan Call Centre: **1800-180-1551**.`;
+    }
+    if (intent === 'weather_inquiry') {
+      return `🌦️ ${userDistrict} ke weather ko dekhkar irrigation ya spray plan karein. Barish ya tez hawa ke dauran spray na karein; high humidity mein fasal ko subah inspect karein. Agar aap crop aur agle kuch din ka forecast share karein, main uske hisaab se planning tips de sakta hoon.`;
+    }
+    if (treatment && diseaseIntents.includes(intent)) {
+      const symptoms = (treatment.symptoms || []).slice(0, 2).join(' ');
+      const organic = treatment.organicRemedy || {};
+      const chemical = treatment.chemicalRemedy || {};
+      return `🌱 **${crop} — ${treatment.commonNameHl || treatment.commonNameEn || treatment.diseaseName}:**\n\n` +
+        `• **Lakshan:** ${symptoms || 'Photo se symptoms verify karein.'}\n` +
+        `• **Jaivik option:** ${organic.formulation || 'Field sanitation aur regular scouting.'} ${organic.dosage || ''}\n` +
+        `• **Chemical option:** ${chemical.chemicalName || 'Specific chemical option listed nahi hai.'} ${chemical.dosage || ''}\n` +
+        `• Spray se pehle product label, PPE aur ${treatment.withdrawalDays || 0}-day harvest waiting period (PHI) zaroor follow karein.`;
+    }
+    if (intent === 'fertilizer_inquiry') {
+      return `🌿 ${crop} ke liye pehle soil test karayein. N-P-K ki matra crop, mitti aur growth stage par depend karti hai; soil report ke mutabik khaad dein, organic matter badhayein, aur bina test ke extra urea/micronutrients avoid karein. Crop stage aur district share karein to main advice narrow down karunga.`;
+    }
+    if (intent === 'pest_inquiry') {
+      return `🐛 Pehle pest ko identify karein: leaf ke neeche check karein, affected plants mark karein aur sticky traps/field sanitation jaise IPM steps use karein. Crop, pest ka photo, district aur crop stage bhejein; bina confirm kiye pesticide ya dose recommend karna safe nahi hai.`;
+    }
+    if (intent === 'symptom_inquiry' || intent === 'extended_disease_inquiry') {
+      return `🔎 ${crop} mein issue identify karne ke liye affected plant ka clear photo, symptoms kab shuru hue, crop stage aur district share karein. Tab tak affected plants mark karein aur bina disease confirm kiye spray na karein.`;
+    }
+    if (intent === 'seasonal_soil_inquiry') {
+      return `🌦️ Sowing aur irrigation ka sahi time crop, season, soil aur local forecast par depend karta hai. Soil test karayein, drainage maintain karein aur irrigation ko mitti ki nami ke hisaab se adjust karein. Crop, district aur season batayein to main specific plan banaunga.`;
+    }
+    if (intent === 'photo_guidance') {
+      return `📸 Fasal ki clear photo daylight mein lein: poora affected leaf aur close-up dono bhejein, blur/flash se bachein, aur crop ka naam, district, crop stage aur symptoms kab shuru hue batayein.`;
+    }
+    if (intent === 'recovery_inquiry') {
+      return `🌿 Treatment ke 3–5 din baad naye leaves, lesion badhna rukna, aur wilting mein sudhar check karein. Product label par diya harvest waiting period follow karein. Same plant ka follow-up photo 7 din baad compare karna useful hoga.`;
+    }
+    if (intent === 'variety_inquiry') {
+      return `${crop} ki variety select karne se pehle apna state/district, season, paani aur market preference dekhein. Certified seed aur local agriculture university/KVK ki recommendation ko preference dein; variety ka naam batao to main available crop data ke hisaab se compare karunga.`;
+    }
+    if (intent === 'prevention_inquiry') {
+      return `🛡️ ${crop} mein prevention ke liye certified seed/planting material, crop rotation, field sanitation, sahi spacing aur drainage maintain karein. Regular scouting se rog/keet ko early stage par pakda ja sakta hai.`;
+    }
+    if (intent === 'dosage_inquiry' || intent === 'treatment_inquiry') {
+      return `${crop} ke liye exact dawa ya dose batane se pehle rog/keet confirm hona zaroori hai. Crop ka naam, symptoms/photo, stage aur district share karein. Tab tak product label follow karein, PPE pehnein aur bina diagnosis ke spray mix na karein.`;
+    }
+    return `Main sirf tamatar tak limited nahi hoon 🌾 Aap 14 supported crops ke alawa wheat, rice aur dusri faslon ki general kheti ke baare mein bhi pooch sakte hain—soil test, khaad, irrigation, rog/keet, season, beej, mausam ya schemes. Apna crop, district aur exact sawaal bhejein.`;
+  }
+
   /**
    * Core Context-Aware Response Generation
    */
@@ -345,25 +576,30 @@ class ConversationEngine {
     const { intent, keyword } = this.classifyIntent(text);
     const context = await this.getFarmerContext(farmerId);
 
-    // Identify disease candidate from text, or fallback to farmer's recent diagnosis context
-    let targetDisease = null;
     const lower = text.toLowerCase();
-
-    if (lower.includes('bacterial') || lower.includes('spot') || lower.includes('जीवाणु') || lower.includes('धब्बा')) {
-      targetDisease = 'Tomato___bacterial_spot';
-    } else if (lower.includes('early') || lower.includes('अगेती') || (lower.includes('drying') && lower.includes('lower'))) {
-      targetDisease = 'Tomato___early_blight';
-    } else if (lower.includes('late') || lower.includes('पछेती') || lower.includes('rot') || lower.includes('water-soaked')) {
-      targetDisease = 'Tomato___late_blight';
-    } else if (lower.includes('healthy') || lower.includes('स्वस्थ')) {
-      targetDisease = 'Tomato___healthy';
-    } else if (context && context.hasDiagnosis && context.latestDiagnosis) {
-      targetDisease = context.latestDiagnosis.diseaseName;
-    } else {
-      targetDisease = 'Tomato___early_blight';
-    }
-
-    const treatment = await TreatmentRecord.findOne({ diseaseName: targetDisease });
+    const queryCrop = getCropFromQuery(text);
+    const contextCrop = context?.latestDiagnosis?.cropName
+      || context?.latestDiagnosis?.cropRecordId?.cropType
+      || context?.activeCrops?.[0]?.cropType
+      || null;
+    const contextIntent = [
+      'recovery_inquiry', 'prevention_inquiry', 'dosage_inquiry',
+      'treatment_inquiry', 'symptom_inquiry', 'extended_disease_inquiry'
+    ].includes(intent);
+    const cropName = queryCrop || (contextIntent ? contextCrop : null);
+    const treatments = treatmentService.getStaticTreatments();
+    const matchedTreatment = findTreatmentForQuery(lower, cropName, treatments);
+    const useDiagnosisContext = !matchedTreatment
+      && contextIntent
+      && context?.hasDiagnosis
+      && context.latestDiagnosis
+      && (!queryCrop || queryCrop.toLowerCase() === String(contextCrop || '').toLowerCase());
+    const targetDisease = matchedTreatment
+      ? matchedTreatment.diseaseName
+      : (useDiagnosisContext ? context.latestDiagnosis.diseaseName : null);
+    const treatment = targetDisease
+      ? treatments.find(item => item.diseaseName === targetDisease) || null
+      : null;
 
     const weatherAlerts = await WeatherAlert.find({
       district: new RegExp(`^${userDistrict}$`, 'i'),
@@ -373,7 +609,7 @@ class ConversationEngine {
 
     let responseText = '';
     const referencedContext = {
-      cropType: 'Tomato',
+      cropType: cropName || null,
       diseaseName: targetDisease,
       recentSeverity: context?.latestDiagnosis?.severityAssessment?.severityPercentage || null,
       district: userDistrict
@@ -385,18 +621,28 @@ class ConversationEngine {
 
     if (intent === 'out_of_scope') {
       if (lang === 'hi' || lang === 'mr') {
-        responseText = `क्षमा करें, AnnadataAI वर्तमान में विशेष रूप से **टमाटर और सोलेनेसी कुल की फसलों** के रोग निदान एवं ICAR प्रमाणित उपचार के लिए अनुकूलित है।\n\nआपने '${keyword}' के बारे में पूछा है, जो अभी इस प्रणाली में समर्थित नहीं है। सही सलाह के लिए कृपया अपने नजदीकी **कृषि विज्ञान केंद्र (KVK)** या किसान कॉल सेंटर (**1800-180-1551**) से संपर्क करें।`;
+        responseText = `मैं AnnadataAI पर खेती और कृषि से जुड़े सवालों में मदद करता हूँ। '${keyword}' खेती से जुड़ा विषय नहीं है, इसलिए इस पर भरोसेमंद जवाब नहीं दे पाऊँगा। आप फसल, मिट्टी, खाद, सिंचाई, रोग/कीट, मौसम या सरकारी योजनाओं के बारे में पूछ सकते हैं।`;
       } else {
-        responseText = `I apologize, but AnnadataAI is currently calibrated specifically for **Tomato and Solanaceous crop diseases** and ICAR-verified protocols.\n\nYour question referenced '${keyword}', which is outside the validated scope of this system. We recommend contacting your local **Krishi Vigyan Kendra (KVK)** or Kisan Call Centre (**1800-180-1551**) for verified guidance on this crop.`;
+        responseText = `I focus on farming and agriculture. '${keyword}' is outside the validated scope of my farming assistant, so I cannot provide a reliable answer on it. Ask me about crops, soil, fertilizer, irrigation, pests and diseases, weather, or government schemes.`;
       }
     } else if (intent === 'greeting') {
+      const cropList = agriDataService.getSupportedCrops().map(crop => crop.nameEn).join(', ');
       if (lang === 'mr') {
-        responseText = `नमस्कार शेतकरी बांधव! 🙏 मी तुमचा **अन्नदाता किसान सहायक (AnnadataAI)** आहे.\n\nतुम्ही मला टोमॅटोवरील रोग (लवकर करपा, उशिरा करपा, जिवाणू ठिपके, लीफ कर्ल), **कीड व्यवस्थापन (पांढरी माशी, फळ पोखरणारी अळी)**, खत वेळापत्रक, सुधारित वाण (Arka Rakshak), हवामान धोका आणि सरकारी योजना याबद्दल विचारू शकता.`;
+        responseText = `नमस्कार शेतकरी बांधव! 🙏 मी तुमचा **अन्नदाता किसान सहायक (AnnadataAI)** आहे.\n\nतुम्ही मला पिकांचे रोग व कीड, माती, बियाणे, खत, सिंचन, हवामान, पीक नियोजन आणि सरकारी योजना याबद्दल विचारू शकता.`;
       } else if (lang === 'hi') {
-        responseText = `नमस्ते किसान भाई! 🙏 मैं आपका **अन्नदाता किसान सहायक (AnnadataAI)** हूँ।\n\nआप मुझसे पूछ सकते हैं:\n• टमाटर के रोग (अगेती झुलसा, पछेती झुलसा, जीवाणु धब्बा, पत्ती मरोड़िया, उकठा)\n• **कीट नियंत्रण** (सफेद मक्खी, फल छेदक इल्ली, थ्रिप्स)\n• **खाद एवं NPK शेड्यूल**, उन्नत किस्में (Arka Rakshak, Abhinav)\n• **मौसम जोखिम**, **सरकारी योजनाएं** (PM-KISAN, फसल बीमा) व **इलाज के बाद सुधार जांच**।`;
+        responseText = `नमस्ते किसान भाई! 🙏 मैं आपका **अन्नदाता किसान सहायक (AnnadataAI)** हूँ।\n\nमैं ${cropList} सहित 14 फसलों की जानकारी, और गेहूं, धान व दूसरी फसलों की सामान्य खेती में मदद कर सकता हूँ।\n\nआप मुझसे **रोग/कीट**, मिट्टी, बीज व किस्में, खाद, सिंचाई, मौसम, फसल योजना और **सरकारी योजनाओं** के बारे में पूछ सकते हैं। सही सलाह के लिए फसल, जिला और फसल की अवस्था भी बताएं।`;
       } else {
-        responseText = `Namaste Kisan Bhai! 🙏 I am your **AnnadataAI Kisan Sahayak**.\n\nYou can ask me about:\n• **Crop Diseases:** Early Blight, Late Blight, Bacterial Spot, Leaf Curl Virus, Wilt & Blossom-End Rot\n• **Pest Control:** Whitefly, Fruit Borer, Thrips & Leaf Miner dosages\n• **Fertigation & Varieties:** Stage-wise NPK schedule, Arka Rakshak & Abhinav hybrids\n• **Weather Risk, Recovery Checks & Govt Schemes** (PM-KISAN, PMFBY, 1800-180-1551).\n\nHow can I assist your farm today?`;
+        responseText = `Namaste Kisan Bhai! 🙏 I am your **AnnadataAI Kisan Sahayak**.\n\nI can help with diagnosis and care for ${cropList}, plus general farming questions about wheat, rice, and other crops.\n\nAsk about **crop diseases and pests**, soil health, seeds and varieties, fertilizer, irrigation, weather, crop planning, recovery, or **government schemes**. Include your crop, district, and crop stage for more relevant guidance.`;
       }
+    } else if (cropName && cropName.toLowerCase() !== 'tomato' && intent !== 'scheme_inquiry') {
+      responseText = this.buildCropAwareReply(cropName, intent, treatment, lang);
+    } else if (!cropName && [
+      'variety_inquiry', 'fertilizer_inquiry', 'pest_inquiry',
+      'extended_disease_inquiry', 'symptom_inquiry', 'prevention_inquiry',
+      'dosage_inquiry', 'treatment_inquiry', 'seasonal_soil_inquiry',
+      'recovery_inquiry', 'weather_inquiry'
+    ].includes(intent)) {
+      responseText = this.buildCropAwareReply(null, intent, null, lang);
     } else if (intent === 'scheme_inquiry') {
       const schemes = agriDataService.getSchemes();
       if (lang === 'hi' || lang === 'mr') {
@@ -620,16 +866,22 @@ class ConversationEngine {
       }
     } else {
       if (lang === 'hi' || lang === 'mr') {
-        responseText = `मैं आपकी मदद के लिए तैयार हूँ! टमाटर की खेती और फसल सुरक्षा के लिए आप मुझसे पूछ सकते हैं:\n` +
-          `1. **पत्ते का फोटो अपलोड करें** ताकि एआई तुरंत रोग की पहचान कर सके।\n` +
-          `2. **दवा की मात्रा, खाद शेड्यूल (NPK), या कीट नियंत्रण** (सफेद मक्खी/इल्ली) के बारे में पूछें।\n` +
-          `3. **उन्नत किस्में (Arka Rakshak)** या **सरकारी योजनाएं (PM-KISAN / फसल बीमा)** जानें।\n\nकृपया अपना प्रश्न थोड़ा विस्तार से लिखें या बोलें!`;
+        responseText = `मैं खेती से जुड़े कई विषयों में मदद कर सकता हूँ:\n` +
+          `• 14 supported फसलों के रोग पहचान और उपचार की जानकारी\n` +
+          `• गेहूं, धान और दूसरी फसलों के लिए सामान्य खेती सलाह\n` +
+          `• मिट्टी, खाद, सिंचाई, बीज, कीट नियंत्रण, मौसम और फसल योजना\n` +
+          `• सरकारी योजनाएं और फसल बीमा\n\nअपनी फसल, जिला, फसल की अवस्था और सवाल का थोड़ा विवरण दें।`;
       } else {
-        responseText = `I understand your question regarding crop health. You can ask me about:\n` +
-          `1. **Disease Symptoms & ICAR Treatments** (Early Blight, Late Blight, Bacterial Spot, Leaf Curl, Wilt)\n` +
-          `2. **Pest Management** (Whitefly, Fruit Borer, Thrips, Leaf Miner)\n` +
-          `3. **NPK Fertigation Schedule, High-Yield Varieties (Arka Rakshak), or Govt Schemes (PM-KISAN, PMFBY)**\n\nWould you like details on any of these topics?`;
+        responseText = `I can help with many farming topics:\n` +
+          `• Disease identification and treatment guidance for 14 supported crops\n` +
+          `• General cultivation advice for wheat, rice, and other crops\n` +
+          `• Soil health, fertilizer, irrigation, seeds, pest management, weather, and crop planning\n` +
+          `• Government schemes and crop insurance\n\nShare the crop, district, growth stage, and a few details about your question.`;
       }
+    }
+
+    if (lang === 'hl') {
+      responseText = this.buildHinglishReply({ intent, cropName, treatment, userDistrict });
     }
 
     const speakableText = this.generateSpeakableText(responseText);

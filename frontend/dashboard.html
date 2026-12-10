@@ -13,7 +13,7 @@
   <header class="navbar">
     <div class="container nav-container">
       <a href="index.html" class="brand-logo">
-        <div class="brand-icon">🌱</div>
+        <div class="brand-icon"><img class="brand-mark" src="images/multicrop-logo.svg" alt=""></div>
         <div>
           <span data-i18n="brand_name">AnnadataAI</span>
           <span class="brand-subtitle" data-i18n="brand_subtitle_dash">Kisan Dashboard</span>
@@ -181,11 +181,27 @@
         <div class="grid grid-2" style="gap: 1rem;">
           <div class="form-group">
             <label class="form-label" for="crop-type" data-i18n="modal_crop_type">Fasal ka Prakar *</label>
-            <input type="text" id="crop-type" class="form-control" value="Tomato" readonly>
+            <select id="crop-type" class="form-control" required>
+              <option value="" disabled selected data-i18n="modal_select_crop">Fasal chunein</option>
+              <option value="Apple">Apple</option>
+              <option value="Blueberry">Blueberry</option>
+              <option value="Cherry">Cherry</option>
+              <option value="Maize">Maize</option>
+              <option value="Grape">Grape</option>
+              <option value="Orange">Orange</option>
+              <option value="Peach">Peach</option>
+              <option value="Pepper (Bell)">Pepper (Bell)</option>
+              <option value="Potato">Potato</option>
+              <option value="Raspberry">Raspberry</option>
+              <option value="Soybean">Soybean</option>
+              <option value="Squash">Squash</option>
+              <option value="Strawberry">Strawberry</option>
+              <option value="Tomato">Tomato</option>
+            </select>
           </div>
           <div class="form-group">
             <label class="form-label" for="crop-variety" data-i18n="modal_variety">Kism (Variety)</label>
-            <input type="text" id="crop-variety" class="form-control" data-i18n-placeholder="modal_variety_ph" placeholder="jaise: Arka Rakshak / Abhinav" value="Arka Rakshak">
+            <input type="text" id="crop-variety" class="form-control" data-i18n-placeholder="modal_variety_ph" placeholder="e.g. local variety">
           </div>
         </div>
 
@@ -232,15 +248,11 @@
     const user = auth.getUser();
     if (user) {
       document.getElementById('farmer-name').textContent = user.name;
-      document.getElementById('farmer-location').textContent = `${user.district || 'Nashik'}, ${user.state || 'Maharashtra'}`;
     }
 
-    const ALL_DISTRICTS = [
-      'Nashik', 'Pune', 'Ahmednagar', 'Solapur', 'Satara', 'Nagpur', 'Jalgaon', 'Aurangabad', 'Kolhapur', 'Sangli',
-      'Kolar', 'Belagavi', 'Bengaluru', 'Mandya', 'Chittoor', 'Anantapur', 'Madanapalle', 'Guntur',
-      'Karnal', 'Varanasi', 'Agra', 'Lucknow', 'Jaipur', 'Sikar', 'Indore', 'Bhopal', 'Patna', 'Ranchi', 'Raipur',
-      'Coimbatore', 'Salem', 'Surat', 'Ludhiana'
-    ];
+    let INDIA_LOCATIONS = [];
+    let currentWeatherState = user ? (user.state || 'Maharashtra') : 'Maharashtra';
+    let currentWeatherDistrict = user ? (user.district || 'Nashik') : 'Nashik';
 
     let cachedCrops = null;
     let cachedDiagnoses = null;
@@ -248,7 +260,12 @@
 
     async function loadDashboardData() {
       try {
-        loadWeather();
+        loadWeatherLocationData()
+          .then(() => loadWeather())
+          .catch(error => {
+            console.error('Unable to load dashboard location data:', error);
+            ui.showToast(i18n.t('weather_select_location'), 'error');
+          });
 
         const cropRes = await api.get('/api/crops');
         cachedCrops = cropRes.crops || [];
@@ -268,6 +285,51 @@
       } catch (err) {
         ui.showToast('Failed to load dashboard telemetry: ' + err.message, 'error');
       }
+    }
+
+    function normalizeLocationName(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    async function loadWeatherLocationData() {
+      const response = await fetch('data/india-states-districts.json');
+      if (!response.ok) throw new Error(`Location data request failed (${response.status})`);
+      const locations = await response.json();
+      if (!Array.isArray(locations) || !locations.length
+        || !locations.every(location => location.state && Array.isArray(location.districts) && location.districts.length)) {
+        throw new Error('Location data has an invalid state/district structure');
+      }
+
+      INDIA_LOCATIONS = locations;
+      const savedDistrict = user && user.district
+        ? user.district
+        : (!user || !user.state || normalizeLocationName(user.state) === normalizeLocationName('Maharashtra') ? 'Nashik' : '');
+      const savedState = INDIA_LOCATIONS.find(location =>
+        normalizeLocationName(location.state) === normalizeLocationName(user && user.state)
+      );
+      const matchingDistricts = savedDistrict
+        ? INDIA_LOCATIONS.filter(location => location.districts.some(district =>
+          normalizeLocationName(district) === normalizeLocationName(savedDistrict)
+        ))
+        : [];
+      const stateWithSavedDistrict = matchingDistricts.find(location => location === savedState);
+      const resolvedState = stateWithSavedDistrict
+        || (matchingDistricts.length === 1 ? matchingDistricts[0] : null)
+        || savedState
+        || INDIA_LOCATIONS.find(location => location.state === 'Maharashtra')
+        || INDIA_LOCATIONS[0];
+      const resolvedDistrict = resolvedState.districts.find(district =>
+        normalizeLocationName(district) === normalizeLocationName(savedDistrict)
+      );
+
+      currentWeatherState = resolvedState.state;
+      currentWeatherDistrict = resolvedDistrict || resolvedState.districts[0];
+      updateFarmerLocationLabel();
+    }
+
+    function updateFarmerLocationLabel() {
+      document.getElementById('farmer-location').textContent = `${currentWeatherDistrict}, ${currentWeatherState}`;
     }
 
     function renderInfoRequestBanner() {
@@ -307,15 +369,9 @@
       }
     }
 
-    let currentWeatherDistrict = user ? (user.district || 'Nashik') : 'Nashik';
-
     async function detectLocation() {
       if (!navigator.geolocation) {
-        ui.showToast(i18n.pick({
-          en: 'Geolocation is not supported by your browser',
-          hi: 'आपका ब्राउज़र GPS स्थान का समर्थन नहीं करता है',
-          hl: 'Aapka browser GPS location support nahi karta'
-        }), 'warning');
+        ui.showToast(i18n.t('weather_gps_unsupported'), 'warning');
         return;
       }
       ui.showLoading(i18n.pick({
@@ -328,24 +384,49 @@
           ui.hideLoading();
           const lat = position.coords.latitude;
           const lon = position.coords.longitude;
-          ui.showToast(`GPS Location (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`, 'success');
+          ui.showToast(i18n.pick({
+            en: `GPS location (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
+            hi: `GPS स्थान (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
+            hl: `GPS location (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`
+          }), 'success');
           await loadWeather(null, lat, lon);
         },
         (error) => {
           ui.hideLoading();
-          ui.showToast('GPS Error: ' + error.message, 'warning');
+          ui.showToast(`${i18n.t('weather_gps_error')}: ${error.message}`, 'warning');
         },
         { timeout: 8000 }
       );
     }
 
-    async function loadWeather(overrideDistrict = null, lat = null, lon = null) {
+    function changeWeatherState(state) {
+      const selectedRegion = INDIA_LOCATIONS.find(location => location.state === state);
+      if (!selectedRegion) return;
+
+      currentWeatherState = selectedRegion.state;
+      if (!selectedRegion.districts.includes(currentWeatherDistrict)) {
+        currentWeatherDistrict = selectedRegion.districts[0];
+      }
+      updateFarmerLocationLabel();
+      loadWeather(currentWeatherDistrict, null, null, currentWeatherState);
+    }
+
+    function changeWeatherDistrict(district) {
+      currentWeatherDistrict = district;
+      updateFarmerLocationLabel();
+      loadWeather(district, null, null, currentWeatherState);
+    }
+
+    async function loadWeather(overrideDistrict = null, lat = null, lon = null, overrideState = null) {
       try {
         const district = overrideDistrict || currentWeatherDistrict;
+        const state = overrideState || currentWeatherState;
         currentWeatherDistrict = district;
+        currentWeatherState = state;
+        if (!district) return;
 
-        let queryUrl = `/api/weather/intelligence?district=${encodeURIComponent(district)}`;
-        if (lat && lon) {
+        let queryUrl = `/api/weather/intelligence?district=${encodeURIComponent(district)}&state=${encodeURIComponent(state)}`;
+        if (lat != null && lon != null) {
           queryUrl += `&lat=${lat}&lon=${lon}`;
         }
 
@@ -353,7 +434,11 @@
         cachedWeatherIntel = res.data;
         renderWeatherBanner(cachedWeatherIntel);
       } catch (e) {
-        console.warn('Weather intelligence fetch error:', e);
+        console.error('Weather intelligence fetch error:', e);
+        const message = i18n.t('weather_location_error')
+          .replace('{district}', currentWeatherDistrict)
+          .replace('{state}', currentWeatherState);
+        ui.showToast(message, 'error');
       }
     }
 
@@ -364,24 +449,32 @@
       const risks = intel.riskAssessment.diseaseRisks;
       const overall = intel.riskAssessment.overallRiskLevel;
 
-      const riskWord = i18n.pick({ en: 'Risk', hi: 'जोखिम', hl: 'Risk' });
-      document.getElementById('stat-fungal').textContent = `${overall} ${riskWord}`;
+      const riskWord = i18n.t('weather_risk_word');
+      const localizeRisk = level => i18n.t(`weather_risk_${String(level).toLowerCase()}`);
+      const formatWeatherText = (key, values) => i18n.t(key).replace(/\{(\w+)\}/g, (match, name) =>
+        values[name] == null ? match : values[name]
+      );
+      const weatherValues = {
+        temp: curr.temperature,
+        humidity: curr.humidity,
+        rain: curr.rainMm
+      };
+      const localizedRiskLevel = String(overall).toLowerCase();
+      const sourceKey = curr.dataSource === 'cache'
+        ? 'weather_source_cache'
+        : (curr.dataSource === 'open-meteo' ? 'weather_source_live' : 'weather_source_fallback');
+      document.getElementById('stat-fungal').textContent = `${localizeRisk(overall)} ${riskWord}`;
 
       const bannerContainer = document.getElementById('weather-banner-container');
-      const titleTxt = i18n.pick({
-        en: 'Microclimate Disease Risk Intelligence',
-        hi: 'स्थानीय मौसम एवं रोग जोखिम चेतावनी',
-        hl: 'Microclimate Fasal Rog Risk Intelligence'
-      });
-      const gpsBtnTxt = i18n.pick({ en: '📍 Detect GPS', hi: '📍 GPS पहचानें', hl: '📍 GPS Detect' });
-      const atmLbl = i18n.pick({ en: 'Field Atmosphere', hi: 'खेत का मौसम', hl: 'Khet ka Mausam' });
-      const lbLbl = i18n.pick({ en: 'Late Blight (Phytophthora)', hi: 'पछेती झुलसा', hl: 'Late Blight (Pacheti Jhulsa)' });
-      const ebLbl = i18n.pick({ en: 'Early Blight (Alternaria)', hi: 'अगेती झुलसा', hl: 'Early Blight (Ageti Jhulsa)' });
-      const bsLbl = i18n.pick({ en: 'Bacterial Leaf Spot', hi: 'जीवाणु धब्बा रोग', hl: 'Bacterial Spot (Jivanu Dhabba)' });
-      const ratLbl = i18n.pick({ en: 'Epidemiological Rationale:', hi: 'वैज्ञानिक कारण:', hl: 'Vigyanik Kaaran:' });
-      const advLbl = i18n.pick({ en: 'Preventive Scouting Advisory:', hi: 'रोकथाम सलाह:', hl: 'Bachav ki Salah:' });
-      const rhTxt = i18n.pick({ en: 'RH', hi: 'नमी', hl: 'Nami (RH)' });
-      const rainTxt = i18n.pick({ en: 'Rain', hi: 'वर्षा', hl: 'Barish' });
+      const selectedRegion = INDIA_LOCATIONS.find(location => location.state === currentWeatherState);
+      const stateOptions = INDIA_LOCATIONS.map(location =>
+        `<option value="${ui.escapeHtml(location.state)}" ${location.state === currentWeatherState ? 'selected' : ''}>${ui.escapeHtml(location.state)}</option>`
+      ).join('');
+      const districtOptions = (selectedRegion ? selectedRegion.districts : [])
+        .slice().sort((a, b) => a.localeCompare(b))
+        .map(district =>
+          `<option value="${ui.escapeHtml(district)}" ${district === currentWeatherDistrict ? 'selected' : ''}>${ui.escapeHtml(district)}</option>`
+        ).join('');
 
       bannerContainer.innerHTML = `
         <div class="card weather-banner" style="border: none;">
@@ -389,67 +482,68 @@
             <div style="display: flex; align-items: center; gap: 0.75rem;">
               <span style="font-size: 2.1rem;">🌦</span>
               <div>
-                <h3 style="font-size: 1.25rem; font-weight: 700; color: #f8fafc; margin: 0;">${titleTxt}</h3>
+                <h3 style="font-size: 1.25rem; font-weight: 700; color: #f8fafc; margin: 0;">${i18n.t('weather_title')}</h3>
                 <div style="font-size: 0.85rem; color: #94a3b8;">
-                  ${intel.location.district}, ${intel.location.state} • ${intel.location.coordinates.lat.toFixed(2)}°N, ${intel.location.coordinates.lon.toFixed(2)}°E (${curr.dataSource})
+                  ${ui.escapeHtml(intel.location.district)}, ${ui.escapeHtml(intel.location.state)} • ${intel.location.coordinates.lat.toFixed(2)}°N, ${intel.location.coordinates.lon.toFixed(2)}°E (${i18n.t(sourceKey)})
                 </div>
               </div>
             </div>
 
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <select id="district-picker" onchange="loadWeather(this.value)" style="background: #334155; color: #fff; border: 1px solid #475569; padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.85rem;">
-                ${ALL_DISTRICTS.map(d => `
-                  <option value="${d}" ${d.toLowerCase() === intel.location.district.toLowerCase() ? 'selected' : ''}>${d}</option>
-                `).join('')}
+              <select id="weather-state-picker" aria-label="${i18n.t('weather_state_label')}" onchange="changeWeatherState(this.value)" style="background: #334155; color: #fff; border: 1px solid #475569; padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.85rem; max-width: 13rem;">
+                ${stateOptions}
+              </select>
+              <select id="district-picker" aria-label="${i18n.t('weather_district_label')}" onchange="changeWeatherDistrict(this.value)" style="background: #334155; color: #fff; border: 1px solid #475569; padding: 0.4rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.85rem; max-width: 13rem;">
+                ${districtOptions}
               </select>
 
               <button onclick="detectLocation()" class="btn btn-outline btn-sm" style="background: rgba(255,255,255,0.08); border-color: #64748b; color: #f8fafc;">
-                ${gpsBtnTxt}
+                ${i18n.t('weather_gps_button')}
               </button>
             </div>
           </div>
 
           <div class="grid grid-4" style="gap: 1rem; margin-bottom: 1.25rem;">
             <div style="background: rgba(255,255,255,0.07); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid #38bdf8;">
-              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${atmLbl}</div>
+              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${i18n.t('weather_field_atmosphere')}</div>
               <div style="font-size: 1.85rem; font-weight: 800; color: #f8fafc; margin: 0.2rem 0;">${curr.temperature}°C</div>
-              <div style="font-size: 0.82rem; color: #cbd5e1;">${rhTxt}: <strong>${curr.humidity}%</strong> • ${rainTxt}: <strong>${curr.rainMm} mm</strong></div>
-              <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem;">24h Max RH: ${f24.maxHumidity || curr.humidity}%</div>
+              <div style="font-size: 0.82rem; color: #cbd5e1;">${i18n.t('weather_relative_humidity')}: <strong>${curr.humidity}%</strong> • ${i18n.t('weather_rain')}: <strong>${curr.rainMm} mm</strong></div>
+              <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 0.25rem;">${i18n.t('weather_max_humidity')}: ${f24.maxHumidity || curr.humidity}%</div>
             </div>
 
             <div style="background: rgba(255,255,255,0.07); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid ${risks.lateBlight.riskLevel === 'High' ? '#ef4444' : (risks.lateBlight.riskLevel === 'Moderate' ? '#f59e0b' : '#22c55e')};">
-              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${lbLbl}</div>
-              <div style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin: 0.25rem 0;">${risks.lateBlight.riskLevel.toUpperCase()} ${riskWord.toUpperCase()}</div>
-              <div style="font-size: 0.78rem; color: #cbd5e1;">Wallin Blight Units: ${curr.humidity >= 85 ? 'Elevated' : 'Sub-critical'}</div>
+              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${i18n.t('weather_late_blight')}</div>
+              <div style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin: 0.25rem 0;">${localizeRisk(risks.lateBlight.riskLevel)} ${riskWord}</div>
+              <div style="font-size: 0.78rem; color: #cbd5e1;">${i18n.t('weather_walling_units')}: ${i18n.t(curr.humidity >= 85 ? 'weather_elevated' : 'weather_subcritical')}</div>
             </div>
 
             <div style="background: rgba(255,255,255,0.07); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid ${risks.earlyBlight.riskLevel === 'High' ? '#ef4444' : (risks.earlyBlight.riskLevel === 'Moderate' ? '#f59e0b' : '#22c55e')};">
-              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${ebLbl}</div>
-              <div style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin: 0.25rem 0;">${risks.earlyBlight.riskLevel.toUpperCase()} ${riskWord.toUpperCase()}</div>
-              <div style="font-size: 0.78rem; color: #cbd5e1;">Foliar dew &amp; warmth window</div>
+              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${i18n.t('weather_early_blight')}</div>
+              <div style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin: 0.25rem 0;">${localizeRisk(risks.earlyBlight.riskLevel)} ${riskWord}</div>
+              <div style="font-size: 0.78rem; color: #cbd5e1;">${i18n.t('weather_foliar_window')}</div>
             </div>
 
             <div style="background: rgba(255,255,255,0.07); padding: 1rem; border-radius: var(--radius-md); border-left: 4px solid ${risks.bacterialSpot.riskLevel === 'High' ? '#ef4444' : (risks.bacterialSpot.riskLevel === 'Moderate' ? '#f59e0b' : '#22c55e')};">
-              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${bsLbl}</div>
-              <div style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin: 0.25rem 0;">${risks.bacterialSpot.riskLevel.toUpperCase()} ${riskWord.toUpperCase()}</div>
-              <div style="font-size: 0.78rem; color: #cbd5e1;">Rain splash transmission risk</div>
+              <div style="font-size: 0.74rem; text-transform: uppercase; color: #94a3b8; font-weight: 700;">${i18n.t('weather_bacterial_spot')}</div>
+              <div style="font-size: 1.3rem; font-weight: 800; color: #f8fafc; margin: 0.25rem 0;">${localizeRisk(risks.bacterialSpot.riskLevel)} ${riskWord}</div>
+              <div style="font-size: 0.78rem; color: #cbd5e1;">${i18n.t('weather_rain_splash')}</div>
             </div>
           </div>
 
           <div style="background: rgba(0,0,0,0.28); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 0.75rem;">
             <div style="font-size: 0.9rem; margin-bottom: 0.35rem;">
-              <strong style="color: #38bdf8;">${ratLbl}</strong>
-              ${risks.lateBlight.riskLevel !== 'Low' ? risks.lateBlight.biologicalReasoning : (risks.earlyBlight.riskLevel !== 'Low' ? risks.earlyBlight.biologicalReasoning : risks.bacterialSpot.biologicalReasoning)}
+              <strong style="color: #38bdf8;">${i18n.t('weather_rationale_label')}</strong>
+              ${formatWeatherText(`weather_reason_${localizedRiskLevel}`, weatherValues)}
             </div>
             <div style="font-size: 0.85rem; color: #e2e8f0;">
-              <strong style="color: #4ade80;">${advLbl}</strong>
-              ${risks.lateBlight.riskLevel !== 'Low' ? risks.lateBlight.actionableAdvice : (risks.earlyBlight.riskLevel !== 'Low' ? risks.earlyBlight.actionableAdvice : risks.bacterialSpot.actionableAdvice)}
+              <strong style="color: #4ade80;">${i18n.t('weather_advice_label')}</strong>
+              ${i18n.t(`weather_advice_${localizedRiskLevel}`)}
             </div>
           </div>
 
           <div style="font-size: 0.75rem; color: #94a3b8; border-top: 1px dashed rgba(255,255,255,0.15); padding-top: 0.5rem; display: flex; align-items: center; gap: 0.4rem;">
             <span>⚠️</span>
-            <span>${intel.riskAssessment.guardrailDisclaimer}</span>
+            <span>${i18n.t('weather_disclaimer')}</span>
           </div>
         </div>
       `;
@@ -512,7 +606,7 @@
             return `
               <div style="padding: 0.85rem 1rem; border-radius: var(--radius-md); background: var(--bg-page); border: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                 <div>
-                  <strong style="color: var(--text-main);">${ui.escapeHtml(s.diseaseName.replace('Tomato___', '').replace(/_/g, ' '))}</strong>
+                  <strong style="color: var(--text-main);">${ui.escapeHtml(s.diseaseName.split('___').pop().replace(/_/g, ' '))}</strong>
                   <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">
                     ${ui.escapeHtml(plotName)} • ${ui.formatDate(s.createdAt)}
                   </div>
@@ -545,8 +639,8 @@
       try {
         const payload = {
           plotName: document.getElementById('crop-plot-name').value.trim(),
-          cropType: 'Tomato',
-          variety: document.getElementById('crop-variety').value.trim() || 'Arka Rakshak',
+          cropType: document.getElementById('crop-type').value,
+          variety: document.getElementById('crop-variety').value.trim() || 'Local',
           areaAcres: Number(document.getElementById('crop-area').value),
           irrigationType: document.getElementById('crop-irrigation').value
         };

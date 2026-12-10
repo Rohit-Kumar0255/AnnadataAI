@@ -13,7 +13,7 @@
   <header class="navbar">
     <div class="container nav-container">
       <a href="index.html" class="brand-logo">
-        <div class="brand-icon">🌱</div>
+        <div class="brand-icon"><img class="brand-mark" src="images/multicrop-logo.svg" alt=""></div>
         <div>
           <span data-i18n="brand_name">AnnadataAI</span>
           <span class="brand-subtitle" data-i18n="brand_subtitle_upload">AI Leaf Scanner</span>
@@ -46,8 +46,13 @@
           AI Fasal Rog Scanner
         </h1>
         <p style="color: var(--text-muted); font-size: 1rem;" data-i18n="upload_subtitle">
-          Prabhavit patte ki saaf photo upload karein • Seconds mein turant result
+          Khet chunein, patte ki photo dein, aur aasaan salah paayein
         </p>
+        <div style="display: flex; justify-content: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem;">
+          <span class="badge badge-info">1. <span data-i18n="upload_step_plot">Khet chunein</span></span>
+          <span class="badge badge-info">2. <span data-i18n="upload_step_photo">Photo lein</span></span>
+          <span class="badge badge-info">3. <span data-i18n="upload_step_result">Salah paayein</span></span>
+        </div>
       </div>
 
       <form id="upload-form" onsubmit="handleUpload(event)">
@@ -63,6 +68,11 @@
             <span style="color: var(--text-muted);" data-i18n="upload_plot_hint">Active field plot select karna zaroori hai</span>
             <a href="dashboard.html" style="color: var(--primary); font-weight: 600; text-decoration: none;" data-i18n="upload_add_plot_link">+ Naya Plot Jodein</a>
           </div>
+          <div id="selected-plot-info" role="status" aria-live="polite" style="display: none; margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--radius-md); background: var(--primary-surface); color: var(--primary-dark);">
+            <strong id="selected-plot-name"></strong>
+            <span> · </span>
+            <span id="selected-plot-crop"></span>
+          </div>
         </div>
 
         <!-- Camera & Gallery Upload Area -->
@@ -75,7 +85,7 @@
           <input type="file" id="file-input-camera" accept="image/jpeg,image/png,image/webp" capture="environment" style="display: none;" onchange="handleFileSelect(this.files)">
 
           <!-- Drag and Drop Box -->
-          <div id="dropzone-box" class="dropzone" onclick="triggerFileInput()">
+          <div id="dropzone-box" class="dropzone" role="group" tabindex="0" aria-label="Choose a leaf photo" onclick="triggerFileInput()">
             <div class="dropzone-icon">📸</div>
             <h3 style="font-size: 1.15rem; color: var(--primary-dark); font-weight: 700; margin-bottom: 0.4rem;" data-i18n="upload_drop_title">
               Photo Kheenchne ya Select Karne ke liye Click Karein
@@ -93,6 +103,9 @@
               </button>
             </div>
           </div>
+          <p style="margin-top: 0.6rem; padding: 0.75rem; border-radius: var(--radius-md); background: var(--bg-subtle); color: var(--text-muted); font-size: 0.88rem;" data-i18n="upload_photo_tip">
+            Use a clear close-up photo of a supported crop leaf. Unclear or unrelated images may be rejected.
+          </p>
 
           <!-- Image Live Preview -->
           <div id="preview-wrapper" class="preview-container" style="display: none;">
@@ -102,6 +115,7 @@
             </button>
             <div id="file-meta" style="padding: 0.75rem; background: var(--bg-surface); font-size: 0.85rem; color: var(--text-muted); text-align: center;"></div>
           </div>
+          <div id="crop-validation-status" role="status" aria-live="polite" style="display: none; margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--radius-md);"></div>
         </div>
 
         <!-- Farmer Observation Notes -->
@@ -172,7 +186,7 @@
         if (!res.crops || res.crops.length === 0) {
           select.innerHTML = `<option value="" disabled selected>${i18n.pick({ en: 'No plots found. Please add a crop plot first!', hi: 'कोई खेत नहीं मिला। पहले एक खेत जोड़ें!', hl: 'Koi khet nahi mila. Pehle apna khet jodein!' })}</option>`;
           alert(i18n.pick({
-            en: 'You have no registered plots. Redirecting to dashboard to create your first tomato plot.',
+            en: 'You have no registered plots. Redirecting to dashboard to create your first crop plot.',
             hi: 'आपके पास कोई पंजीकृत खेत नहीं है। पहला खेत बनाने के लिए डैशबोर्ड पर भेजा जा रहा है।',
             hl: 'Aapka koi registered plot nahi hai. Pehla plot banane ke liye dashboard par bhej rahe hain.'
           }));
@@ -182,15 +196,53 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const preselectedCropId = urlParams.get('cropId');
+        select.replaceChildren();
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.disabled = true;
+        placeholder.textContent = i18n.pick({
+          en: 'Choose the field for this scan',
+          hi: 'इस जांच के लिए खेत चुनें',
+          hl: 'Is scan ke liye khet chunein'
+        });
+        select.appendChild(placeholder);
 
-        select.innerHTML = res.crops.map(c => `
-          <option value="${c._id}" ${preselectedCropId === c._id ? 'selected' : ''}>
-            ${c.plotName} — ${c.cropType} (${c.variety}) [${c.areaAcres} Acres]
-          </option>
-        `).join('');
+        res.crops.forEach(crop => {
+          const option = document.createElement('option');
+          option.value = crop._id;
+          option.textContent = `${crop.plotName} — ${crop.cropType} (${crop.variety}) [${crop.areaAcres} Acres]`;
+          option.dataset.plotName = crop.plotName;
+          option.dataset.cropType = crop.cropType;
+          option.selected = preselectedCropId === crop._id;
+          select.appendChild(option);
+        });
+        select.value = res.crops.some(crop => crop._id === preselectedCropId) ? preselectedCropId : '';
+        updateSelectedPlotInfo();
       } catch (err) {
         ui.showToast('Failed to load crop plots: ' + err.message, 'error');
       }
+    }
+
+    function updateSelectedPlotInfo() {
+      const select = document.getElementById('select-crop');
+      const selectedOption = select.options[select.selectedIndex];
+      const info = document.getElementById('selected-plot-info');
+      if (!selectedOption || !selectedOption.value) {
+        info.style.display = 'none';
+        return;
+      }
+
+      document.getElementById('selected-plot-name').textContent = i18n.pick({
+        en: 'Selected field:',
+        hi: 'चुना हुआ खेत:',
+        hl: 'Chuna hua khet:'
+      }) + ' ' + selectedOption.dataset.plotName;
+      document.getElementById('selected-plot-crop').textContent = i18n.pick({
+        en: 'Crop:',
+        hi: 'फसल:',
+        hl: 'Fasal:'
+      }) + ' ' + selectedOption.dataset.cropType;
+      info.style.display = 'block';
     }
 
     function triggerFileInput() {
@@ -229,6 +281,9 @@
       }
 
       selectedFile = file;
+      const validationStatus = document.getElementById('crop-validation-status');
+      validationStatus.style.display = 'none';
+      validationStatus.textContent = '';
 
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -246,9 +301,19 @@
       document.getElementById('file-input-camera').value = '';
       document.getElementById('preview-wrapper').style.display = 'none';
       document.getElementById('dropzone-box').style.display = 'block';
+      const validationStatus = document.getElementById('crop-validation-status');
+      validationStatus.style.display = 'none';
+      validationStatus.textContent = '';
     }
 
     const dropzone = document.getElementById('dropzone-box');
+    document.getElementById('select-crop').addEventListener('change', updateSelectedPlotInfo);
+    dropzone.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        triggerFileInput();
+      }
+    });
     ['dragenter', 'dragover'].forEach(eventName => {
       dropzone.addEventListener(eventName, (e) => {
         e.preventDefault();
@@ -332,6 +397,20 @@
         });
 
         if (res.success && res.diagnosis) {
+          const cropName = res.diagnosis.cropName || i18n.pick({
+            en: 'supported crop',
+            hi: 'समर्थित फसल',
+            hl: 'supported crop'
+          });
+          const validationStatus = document.getElementById('crop-validation-status');
+          validationStatus.textContent = i18n.pick({
+            en: `AI identified this image as a ${cropName} crop. Opening the disease analysis...`,
+            hi: `AI ने इस तस्वीर को ${cropName} फसल का माना है। रोग विश्लेषण खुल रहा है...`,
+            hl: `AI ko yeh ${cropName} crop ki photo lag rahi hai. Rog analysis khul raha hai...`
+          });
+          validationStatus.style.background = 'var(--primary-surface)';
+          validationStatus.style.color = 'var(--primary-dark)';
+          validationStatus.style.display = 'block';
           ui.showToast(i18n.pick({
             en: 'Analysis complete! Redirecting to report...',
             hi: 'जांच पूरी हुई! रिपोर्ट खुल रही है...',
@@ -339,9 +418,14 @@
           }), 'success');
           setTimeout(() => {
             window.location.href = `diagnosis.html?id=${res.diagnosis.id}`;
-          }, 600);
+          }, 1400);
         }
       } catch (err) {
+        const validationStatus = document.getElementById('crop-validation-status');
+        validationStatus.textContent = err.message;
+        validationStatus.style.background = 'var(--danger-surface, #fef2f2)';
+        validationStatus.style.color = 'var(--danger-dark, #b91c1c)';
+        validationStatus.style.display = 'block';
         ui.showToast(err.message, 'error');
         submitBtn.disabled = false;
         progressContainer.style.display = 'none';

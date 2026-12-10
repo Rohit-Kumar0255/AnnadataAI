@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "2"
-os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "1")
 os.environ["MPLCONFIGDIR"] = str(Path(__file__).resolve().parent.parent / "dataset" / "metadata")
 
 import matplotlib
@@ -61,12 +61,17 @@ def run_test_inference(model, test_df):
         lambda fp, lbl: parse_and_preprocess_image(fp, lbl, is_training=False, target_size=config.INPUT_IMAGE_SIZE),
         num_parallel_calls=tf.data.AUTOTUNE
     )
-    ds = ds.batch(config.BATCH_SIZE).prefetch(tf.data.AUTOTUNE)
-    
+    ds = ds.batch(64).prefetch(tf.data.AUTOTUNE)
+
     all_preds = []
+    seen = 0
+    total_n = len(test_df)
     for batch_imgs, _ in ds:
-        probs = model.predict(batch_imgs, verbose=0)
+        probs = model(batch_imgs, training=False).numpy()
         all_preds.append(probs)
+        seen += len(probs)
+        if seen % 1280 == 0 or seen == total_n:
+            print(f"  [EVAL] Predicted {seen}/{total_n} test samples", flush=True)
         
     all_probs = np.concatenate(all_preds, axis=0)
     pred_classes = np.argmax(all_probs, axis=1)
@@ -75,16 +80,18 @@ def run_test_inference(model, test_df):
     return true_labels, pred_classes, all_probs, confidences
 
 def plot_confusion_matrix(cm, class_names, normalize=True):
-    """Renders and saves a formatted confusion matrix."""
+    """Renders and saves a formatted confusion matrix for all multi-crop classes."""
     print("[INFO] Generating confusion_matrix.png...")
     if normalize:
-        cm_norm = cm.astype('float') / cm.sum(axis=1)[:, np.newaxis]
+        row_sums = np.maximum(cm.sum(axis=1)[:, np.newaxis], 1)
+        cm_norm = cm.astype('float') / row_sums
     else:
         cm_norm = cm
 
-    clean_labels = [c.replace("Tomato___", "").replace("_", " ").title() for c in class_names]
+    clean_labels = [c.replace("___", " - ").replace("_", " ") for c in class_names]
+    fig_dim = max(10, int(len(class_names) * 0.45))
 
-    fig, ax = plt.subplots(figsize=(8, 7))
+    fig, ax = plt.subplots(figsize=(fig_dim, fig_dim - 1))
     im = ax.imshow(cm_norm, interpolation='nearest', cmap=plt.cm.Blues)
     ax.figure.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 
@@ -93,21 +100,22 @@ def plot_confusion_matrix(cm, class_names, normalize=True):
         yticks=np.arange(cm.shape[0]),
         xticklabels=clean_labels,
         yticklabels=clean_labels,
-        title='AnnadataAI - Normalized Test Confusion Matrix',
+        title='AnnadataAI Multi-Crop - Normalized Test Confusion Matrix',
         ylabel='True Biological Ground Truth',
         xlabel='Predicted Disease Class'
     )
-    plt.setp(ax.get_xticklabels(), rotation=30, ha="right", rotation_mode="anchor")
+    plt.setp(ax.get_xticklabels(), rotation=65, ha="right", rotation_mode="anchor", fontsize=7)
+    plt.setp(ax.get_yticklabels(), fontsize=7)
 
-    fmt = '.2f' if normalize else 'd'
-    thresh = cm_norm.max() / 2.
-    for i in range(cm.shape[0]):
-        for j in range(cm.shape[1]):
-            val_str = f"{cm_norm[i, j]:.2f}\n({cm[i, j]})"
-            ax.text(j, i, val_str,
-                    ha="center", va="center",
-                    fontsize=9,
-                    color="white" if cm_norm[i, j] > thresh else "black")
+    if len(class_names) <= 10:
+        thresh = cm_norm.max() / 2.
+        for i in range(cm.shape[0]):
+            for j in range(cm.shape[1]):
+                val_str = f"{cm_norm[i, j]:.2f}\n({cm[i, j]})"
+                ax.text(j, i, val_str,
+                        ha="center", va="center",
+                        fontsize=8,
+                        color="white" if cm_norm[i, j] > thresh else "black")
 
     fig.tight_layout()
     chart_path = VIZ_DIR / "confusion_matrix.png"
@@ -145,30 +153,25 @@ def plot_confidence_distribution(confidences, is_correct):
 def plot_per_class_f1(report_dict, class_names):
     """Plots Per-Class Precision, Recall and F1."""
     print("[INFO] Generating per_class_metrics.png...")
-    clean_labels = [c.replace("Tomato___", "").replace("_", " ").title() for c in class_names]
-    
+    clean_labels = [c.replace("___", ": ").replace("_", " ") for c in class_names]
+
     precisions = [report_dict[c]["precision"] for c in class_names]
     recalls = [report_dict[c]["recall"] for c in class_names]
     f1s = [report_dict[c]["f1-score"] for c in class_names]
-    
-    x = np.arange(len(class_names))
-    width = 0.25
-    
-    fig, ax = plt.subplots(figsize=(10, 5))
-    ax.bar(x - width, precisions, width, label='Precision', color='#1976D2')
-    ax.bar(x, recalls, width, label='Recall', color='#388E3C')
-    ax.bar(x + width, f1s, width, label='F1-Score', color='#7B1FA2')
-    
-    ax.set_title("AnnadataAI - Per-Class Diagnostic Performance Metrics", fontsize=13, fontweight='bold')
-    ax.set_ylabel("Score (0.0 to 1.0)", fontsize=11)
-    ax.set_xticks(x)
-    ax.set_xticklabels(clean_labels, fontsize=10, rotation=15)
-    ax.set_ylim(0, 1.1)
-    ax.legend(fontsize=10)
-    ax.grid(axis='y', linestyle='--', alpha=0.5)
-    
-    for i in range(len(class_names)):
-        ax.text(i + width, f1s[i] + 0.02, f"{f1s[i]:.2f}", ha='center', va='bottom', fontsize=9, fontweight='bold')
+
+    y = np.arange(len(class_names))
+    fig, ax = plt.subplots(figsize=(12, max(6, len(class_names) * 0.35)))
+    ax.barh(y, f1s, color='#2E7D32', label='F1-Score')
+    ax.set_yticks(y)
+    ax.set_yticklabels(clean_labels, fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1.08)
+    ax.set_xlabel("Score (0.0 to 1.0)", fontsize=11)
+    ax.set_title("AnnadataAI Multi-Crop - Per-Class F1-Score", fontsize=13, fontweight='bold')
+    ax.grid(axis='x', linestyle='--', alpha=0.5)
+
+    for i, val in enumerate(f1s):
+        ax.text(val + 0.01, i, f"{val:.2f}", va='center', fontsize=8, fontweight='bold')
 
     plt.tight_layout()
     chart_path = VIZ_DIR / "per_class_metrics.png"
@@ -272,11 +275,9 @@ def generate_markdown_report(overall_acc, macro_p, macro_r, macro_f1, weighted_p
     report_path = REPORTS_DIR / "model_evaluation_report.md"
     
     lines = [
-        "# AnnadataAI — Model Evaluation & Performance Testing Report",
-        "**Date:** 2026-11-19",
-        "**Role:** Machine Learning Model Evaluation Specialist",
-        "**Target Architecture:** MobileNetV2 Transfer Learning",
-        "**Dataset Partition:** Strictly Isolated Test Dataset (1,050 Images)",
+        "# AnnadataAI — Multi-Crop Model Evaluation & Performance Testing Report",
+        f"**Target Architecture:** MobileNetV2 Transfer Learning ({len(class_names)} Classes / 14 Crops)",
+        f"**Dataset Partition:** Strictly Isolated Test Dataset ({len(test_df)} Images)",
         "",
         "## 1. Executive Performance Summary",
         f"- **Overall Test Accuracy:** **{overall_acc:.2%}**",
@@ -290,22 +291,28 @@ def generate_markdown_report(overall_acc, macro_p, macro_r, macro_f1, weighted_p
         "| Disease Class | Support (Test Images) | Precision | Recall | F1-Score |",
         "|---|:---:|:---:|:---:|:---:|",
     ]
-    
+
     for c in class_names:
         metrics = clf_dict[c]
-        clean_name = c.replace("Tomato___", "").replace("_", " ").title()
+        clean_name = c.replace("___", " — ").replace("_", " ")
         lines.append(f"| **{clean_name}** | {metrics['support']} | {metrics['precision']:.2%} | {metrics['recall']:.2%} | **{metrics['f1-score']:.2%}** |")
-        
+
+    # Top Confusion Pairs Summary (works cleanly for 38 classes)
+    pairs = []
+    for i in range(len(class_names)):
+        for j in range(len(class_names)):
+            if i != j and cm[i][j] > 0:
+                pairs.append((int(cm[i][j]), class_names[i], class_names[j]))
+    pairs.sort(reverse=True)
+
     lines.extend([
         "",
-        "## 3. Confusion Matrix Analysis",
-        "| True \\ Predicted | Bacterial Spot | Early Blight | Healthy Leaf | Late Blight |",
-        "|---|:---:|:---:|:---:|:---:|",
+        "## 3. Top Misclassification Pairs (38x38 Confusion Matrix Summary)",
+        "| True Class | Predicted Class | Count |",
+        "|---|---|:---:|",
     ])
-    
-    for i, c in enumerate(class_names):
-        clean_name = c.replace("Tomato___", "").replace("_", " ").title()
-        lines.append(f"| **{clean_name}** | {cm[i][0]} | {cm[i][1]} | {cm[i][2]} | {cm[i][3]} |")
+    for cnt, t_cls, p_cls in pairs[:10]:
+        lines.append(f"| {t_cls.replace('___', ' — ')} | {p_cls.replace('___', ' — ')} | {cnt} |")
         
     # Frequent Confusion Analysis
     lines.extend([

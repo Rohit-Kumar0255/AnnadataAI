@@ -48,7 +48,7 @@ def health_check():
         "status": "healthy",
         "service": "AnnadataAI_Inference_Service",
         "model_architecture": "MobileNetV2",
-        "num_classes": 4
+        "num_classes": predictor.model_cfg["num_classes"]
     }
 
 @app.post("/predict")
@@ -88,13 +88,23 @@ async def predict_disease_and_severity(req: Optional[PredictionRequest] = None, 
 
         # 1. Run Classification & Confidence Gating
         diag_res = predictor.predict(target_path)
-        
+
         # 2. Run Disease Severity Assessment
         sev_res = analyze_leaf_severity(target_path, save_overlay=True)
 
+        # 3. Derive the crop from the multi-crop class label.
+        raw_label = diag_res["predicted_class"]
+        crop_name = raw_label.split("___")[0].replace(",", "").strip()
+        crop_display_map = {
+            "Corn_(maize)": "Maize",
+            "Pepper_bell": "Pepper (Bell)",
+            "Cherry_(including_sour)": "Cherry",
+        }
+        crop_name = crop_display_map.get(crop_name, crop_name.replace("_", " "))
+
         return {
             "success": True,
-            "crop_name": "Tomato",
+            "crop_name": crop_name,
             "disease_prediction": diag_res["predicted_class"],
             "disease_class_id": diag_res["predicted_class_id"],
             "confidence_score": diag_res["confidence_score"],

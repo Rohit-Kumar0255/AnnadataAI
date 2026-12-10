@@ -25,6 +25,13 @@
     const isHi = lang === 'hi' || lang === 'mr';
     const isHl = lang === 'hl';
     if (pagePath.includes('upload.html')) {
+      if (isHl) {
+        return [
+          { label: '📸 Photo kaise lein?', q: 'Fasal ke rog ki clear photo kaise lein?' },
+          { label: '🌾 Wheat crop rog', q: 'How do I manage rust in wheat?' },
+          { label: '🌍 Soil health', q: 'How can I improve soil health?' }
+        ];
+      }
       return isHi
         ? [
             { label: '📸 सही फोटो कैसे लें?', q: 'साफ और सही पत्ते की फोटो कैसे खींचें?' },
@@ -39,6 +46,13 @@
     }
 
     if (pagePath.includes('treatment.html') || pagePath.includes('disease-details.html')) {
+      if (isHl) {
+        return [
+          { label: '🌿 Fertilizer help', q: 'How should I plan fertilizer for my crop?' },
+          { label: '💧 Irrigation', q: 'How should I plan irrigation for my crop?' },
+          { label: '🐛 Pest control', q: 'How can I control pests using IPM?' }
+        ];
+      }
       return isHi
         ? [
             { label: '🧪 कॉपर दवा मात्रा', q: 'कॉपर ऑक्सीक्लोराइड की सही मात्रा क्या है?' },
@@ -50,6 +64,15 @@
             { label: '🌿 NPK Schedule', q: 'Give me the tomato NPK fertilizer schedule' },
             { label: '🍅 Blossom End Rot', q: 'How to fix calcium blossom end rot in tomato?' }
           ];
+    }
+
+    if (isHl) {
+      return [
+        { label: '🌾 Wheat crop rog', q: 'How do I manage rust in wheat?' },
+        { label: '🌱 Rice symptoms', q: 'Rice crop leaves are turning yellow, what should I check?' },
+        { label: '🌍 Soil health', q: 'How can I improve soil health?' },
+        { label: '🏛️ Sarkari schemes', q: 'PM-KISAN aur fasal bima yojna ki jankari dein' }
+      ];
     }
 
     return isHi
@@ -77,18 +100,30 @@
       return '🏛️ **Key Govt Schemes:** PM-KISAN (₹6,000/yr), PMFBY Crop Insurance, PMKSY Drip Subsidy (45–55%), and 24x7 Kisan Call Centre: **1800-180-1551**.';
     }
     if (q.includes('variety') || q.includes('किस्म') || q.includes('kisam') || q.includes('arka')) {
+      const asksTomato = q.includes('tomato') || q.includes('tamatar') || q.includes('टमाटर') || q.includes('arka');
+      if (!asksTomato) {
+        if (isHi) return '🌱 Apni fasal, state/district aur season batayein. Certified aur local agriculture department/KVK ki recommended variety chunna behtar hai.';
+        if (isHl) return '🌱 Apni fasal, state/district aur season batayein. Certified seed aur local KVK ki recommended variety choose karna best rahega.';
+        return '🌱 Share your crop, district, and season. Prefer certified seed and varieties recommended by your local agriculture department or KVK.';
+      }
       if (isHi) return '🌱 **उन्नत टमाटर किस्में:** **Arka Rakshak** और **Arka Samrat** (ICAR-IIHR — लीफ कर्ल, उकठा व झुलसा प्रतिरोधी, 30–35 टन/एकड़), **Abhinav**, और **Pusa Ruby**।';
       if (isHl) return '🌱 **Top Tamatar Kismein:** **Arka Rakshak** aur **Arka Samrat** (ICAR-IIHR triple-resistant, 30–35 t/acre), **Abhinav**, aur **Kashi Vishesh**.';
       return '🌱 **Top Tomato Varieties:** **Arka Rakshak** & **Arka Samrat** (ICAR-IIHR triple-resistant, 30–35 t/acre), **Abhinav**, and **Kashi Vishesh**.';
     }
     if (q.includes('fertilizer') || q.includes('npk') || q.includes('खाद') || q.includes('khad') || q.includes('calcium')) {
+      const asksTomato = q.includes('tomato') || q.includes('tamatar') || q.includes('टमाटर');
+      if (!asksTomato) {
+        if (isHi) return '🌿 Pehle soil test karayein. Fertilizer ki dose fasal, mitti aur growth stage par depend karti hai; report ke mutabik khaad dein aur bina test ke extra urea na daalein.';
+        if (isHl) return '🌿 Pehle soil test karayein. Dose crop, soil aur growth stage par depend karti hai; report ke mutabik fertilizer dein, bina test ke extra urea avoid karein.';
+        return '🌿 Start with a soil test. Fertilizer rates depend on crop, soil, and growth stage; follow the report and avoid extra urea without a diagnosis.';
+      }
       if (isHi) return '🌿 **खाद शेड्यूल:** रोपाई पर गोबर खाद + DAP, 15–30 दिन पर **NPK 19:19:19**, फूल आने पर **12:61:00 + बोरोन (1g/L)**, और फल बनते समय **13:00:45 + कैल्शियम नाइट्रेट (4kg/एकड़)**।';
       if (isHl) return '🌿 **NPK Schedule:** Ropai par FYM + DAP; Vegetative phase mein **19:19:19**; Phool aane par **12:61:00 + Boron (1g/L)**; Phal bante samay **13:00:45 + Calcium Nitrate** alag se dein.';
       return '🌿 **NPK Schedule:** Basal FYM + DAP; Vegetative **19:19:19**; Flowering **12:61:00 + Boron (1g/L)**; Fruit sizing **13:00:45 + Calcium Nitrate** separately.';
     }
-    if (isHi) return '🌱 **अन्नदाता किसान सहायक:** सटीक जांच के लिए **Scan Leaf** पेज पर पत्ते का फोटो अपलोड करें। आप मुझसे झुलसा रोग, सफेद मक्खी, खाद (NPK), किस्में या सरकारी योजनाओं के बारे में पूछ सकते हैं।';
-    if (isHl) return '🌱 **AnnadataAI Sahayak:** Scan ke liye **Fasal Scan** page par patte ki photo upload karein. Mujhse jhulsa rog, safed makkhi, NPK khad, kismein ya sarkari yojnaon ke baare mein poochein.';
-    return '🌱 **AnnadataAI Assistant:** Upload a leaf photo on **Scan Crop** for 93.8% accurate AI diagnosis, or ask me about blight treatments, whitefly/borer control, NPK schedule, varieties, or govt schemes.';
+    if (isHi) return '🌱 **अन्नदाता किसान सहायक:** आप फसल, मिट्टी, खाद, सिंचाई, रोग/कीट, मौसम, बीज या सरकारी योजनाओं के बारे में पूछ सकते हैं। रोग पहचान के लिए Scan Crop पर साफ फोटो अपलोड करें।';
+    if (isHl) return '🌱 **AnnadataAI Sahayak:** Main sirf tamatar nahi, wheat/rice aur dusri faslon ki general kheti, soil, khaad, irrigation, rog/keet, weather aur sarkari schemes par bhi help karta hoon. Crop aur district bataiye.';
+    return '🌱 **AnnadataAI Assistant:** Ask about crops, soil, fertilizer, irrigation, pests and diseases, weather, seeds, or government schemes. Upload a clear crop photo on Scan Crop for supported disease identification.';
   }
 
   function renderWidget() {
@@ -173,7 +208,7 @@
     function setWidgetLanguage(lang) {
       currentLang = lang;
       if (typeof voiceAssistant !== 'undefined') {
-        voiceAssistant.setLanguage(lang === 'hl' ? 'hi' : lang);
+        voiceAssistant.setLanguage(lang);
       }
       ['hi','en','hl'].forEach(l => {
         const btn = document.getElementById('cw-lang-' + l);
@@ -196,7 +231,7 @@
           : lang === 'hl'
             ? 'Kheti ka sawaal likhe ya mic tapein...'
             : 'Type a question or tap mic...';
-      refreshChips();
+      setWidgetLanguage(currentLang);
     }
 
     // Expose globally for anna:langChange event

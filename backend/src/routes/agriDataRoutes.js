@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const {
   getOverview,
+  getSupportedCrops,
+  getAllTreatmentsCatalog,
   getExtendedDiseases,
   getPests,
   getFertilizers,
@@ -13,6 +15,8 @@ const {
 
 // Publicly accessible read-only ICAR agronomic reference data
 router.get('/overview', getOverview);
+router.get('/crops', getSupportedCrops);
+router.get('/all-treatments', getAllTreatmentsCatalog);
 router.get('/diseases', getExtendedDiseases);
 router.get('/pests', getPests);
 router.get('/fertilizers', getFertilizers);

@@ -99,13 +99,13 @@ const ui = {
     const pct = (Number(score || 0) * 100).toFixed(1);
     const pick = window.i18n ? window.i18n.pick : (m => m.en);
     if (tierStr === 'HIGH' || tierStr === 'DEFINITIVE_PREDICTION') {
-      const label = pick({ en: 'High Confidence', hi: 'उच्च विश्वसनीयता', hl: 'High Confidence' });
+      const label = pick({ en: 'High Confidence', hi: 'उच्च विश्वसनीयता', hl: 'Zyada Bharosa' });
       return `<span class="badge badge-success">${label} (${pct}%)</span>`;
     } else if (tierStr === 'MEDIUM' || tierStr === 'UNCERTAIN_PREDICTION' || tierStr === 'UNCERTAIN') {
-      const label = pick({ en: 'Moderate Confidence', hi: 'मध्यम विश्वसनीयता', hl: 'Medium Confidence' });
+      const label = pick({ en: 'Moderate Confidence', hi: 'मध्यम विश्वसनीयता', hl: 'Darmiyani Bharosa' });
       return `<span class="badge badge-warning">${label} (${pct}%)</span>`;
     } else {
-      const label = pick({ en: 'Low Confidence', hi: 'कम विश्वसनीयता', hl: 'Kam Confidence' });
+      const label = pick({ en: 'Low Confidence', hi: 'कम विश्वसनीयता', hl: 'Kam Bharosa' });
       return `<span class="badge badge-danger">${label} (${pct}%)</span>`;
     }
   },
@@ -118,10 +118,10 @@ const ui = {
       const label = pick({ en: 'Low Severity', hi: 'हल्की गंभीरता', hl: 'Kam Gambhirta' });
       return `<span class="badge badge-success">${label} (${formattedPct})</span>`;
     } else if (cat === 'moderate') {
-      const label = pick({ en: 'Moderate Severity', hi: 'मध्यम गंभीरता', hl: 'Moderate Gambhirta' });
+      const label = pick({ en: 'Moderate Severity', hi: 'मध्यम गंभीरता', hl: 'Darmiyani Gambhirta' });
       return `<span class="badge badge-warning">${label} (${formattedPct})</span>`;
     } else if (cat === 'high') {
-      const label = pick({ en: 'High Severity', hi: 'उच्च गंभीरता', hl: 'High Gambhirta' });
+      const label = pick({ en: 'High Severity', hi: 'उच्च गंभीरता', hl: 'Zyada Gambhirta' });
       return `<span class="badge badge-danger">${label} (${formattedPct})</span>`;
     } else {
       const label = pick({ en: 'Healthy Crop', hi: 'स्वस्थ फसल', hl: 'Swasth Fasal' });
@@ -271,3 +271,108 @@ function toggleMobileMenu() {
 
 window.toggleMobileMenu = toggleMobileMenu;
 window.ui = ui;
+
+ui.replaceDecorativeEmojis = function () {
+  const iconByEmoji = new Map([
+    ['➕', 'plus'], ['⏳', 'hourglass'], ['↗', 'arrow-up-right'], ['☰', 'menu'],
+    ['✔', 'check'], ['✓', 'check'], ['✖', 'close'], ['❓', 'help'],
+    ['✅', 'check-circle'], ['❌', 'x-circle'], ['⚠', 'warning'], ['ℹ', 'info'],
+    ['🌦', 'weather'], ['🌧', 'rain'], ['🌱', 'sprout'], ['🌽', 'corn'],
+    ['🌾', 'wheat'], ['🌿', 'leaf'], ['🍃', 'leaf'], ['🍅', 'tomato'],
+    ['🍎', 'apple'], ['🥔', 'potato'], ['🎉', 'sparkles'], ['🎤', 'mic'],
+    ['🎯', 'target'], ['🏛', 'building'], ['🏠', 'home'], ['🐛', 'bug'],
+    ['👥', 'users'], ['👨‍🌾', 'users'], ['👨‍🔬', 'microscope'], ['🤖', 'robot'],
+    ['💊', 'pill'], ['💡', 'bulb'], ['📅', 'calendar'], ['📈', 'chart-line'],
+    ['📊', 'chart-bar'], ['📌', 'pin'], ['📍', 'pin'], ['📚', 'book'],
+    ['📜', 'history'], ['📝', 'note'], ['📞', 'phone'], ['📢', 'megaphone'],
+    ['📨', 'send'], ['📩', 'inbox'], ['📬', 'inbox'], ['📷', 'camera'],
+    ['📸', 'camera'], ['🔇', 'volume-off'], ['🔊', 'volume'], ['🔍', 'search'],
+    ['🔐', 'lock'], ['🔓', 'lock'], ['🔔', 'bell'], ['🔬', 'microscope'],
+    ['🔴', 'record'], ['🖼', 'image'], ['🗑', 'trash'], ['🗣', 'speech'],
+    ['🙏', 'hands'], ['🛡', 'shield'], ['🟡', 'warning'], ['🦠', 'microbe'],
+    ['🧪', 'flask'], ['🪱', 'worm'], ['⏹', 'close']
+  ]);
+  const excludedSelector = [
+    'script', 'style', 'textarea', 'input', 'select', 'option',
+    '[contenteditable="true"]', '.bot-bubble', '.user-bubble', '.cw-bubble',
+    '[data-user-content]'
+  ].join(',');
+  const emojiPattern = /[\p{Extended_Pictographic}\u2630\u2197\u23F9\u2713](?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D[\p{Extended_Pictographic}\u2630\u2197\u23F9\u2713](?:\uFE0F|\p{Emoji_Modifier})?)*/gu;
+
+  const makeIcon = (iconName) => {
+    const wrapper = document.createElement('span');
+    wrapper.className = 'ui-emoji-icon';
+    wrapper.setAttribute('aria-hidden', 'true');
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('ui-emoji-svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('focusable', 'false');
+
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    const iconHref = `images/annadata-icons.svg#${iconName}`;
+    use.setAttribute('href', iconHref);
+    use.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', iconHref);
+    svg.appendChild(use);
+    wrapper.appendChild(svg);
+    return wrapper;
+  };
+
+  const replaceInTextNode = (textNode) => {
+    const parent = textNode.parentElement;
+    if (!parent || parent.closest(excludedSelector) || !emojiPattern.test(textNode.nodeValue)) {
+      emojiPattern.lastIndex = 0;
+      return;
+    }
+
+    emojiPattern.lastIndex = 0;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    let match;
+    while ((match = emojiPattern.exec(textNode.nodeValue)) !== null) {
+      if (match.index > cursor) {
+        fragment.appendChild(document.createTextNode(textNode.nodeValue.slice(cursor, match.index)));
+      }
+      const normalizedEmoji = match[0].replace(/\uFE0F/g, '');
+      fragment.appendChild(makeIcon(iconByEmoji.get(match[0]) || iconByEmoji.get(normalizedEmoji) || 'sparkles'));
+      cursor = match.index + match[0].length;
+    }
+    if (cursor < textNode.nodeValue.length) {
+      fragment.appendChild(document.createTextNode(textNode.nodeValue.slice(cursor)));
+    }
+    textNode.parentNode.replaceChild(fragment, textNode);
+    emojiPattern.lastIndex = 0;
+  };
+
+  const replaceInSubtree = (root) => {
+    if (root.nodeType === Node.TEXT_NODE) {
+      replaceInTextNode(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE || root.closest(excludedSelector)) return;
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    let textNode;
+    while ((textNode = walker.nextNode())) textNodes.push(textNode);
+    textNodes.forEach(replaceInTextNode);
+  };
+
+  replaceInSubtree(document.body);
+  const observer = new MutationObserver(records => {
+    records.forEach(record => {
+      if (record.type === 'characterData') {
+        replaceInSubtree(record.target);
+      } else {
+        record.addedNodes.forEach(replaceInSubtree);
+      }
+    });
+  });
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', ui.replaceDecorativeEmojis, { once: true });
+} else {
+  ui.replaceDecorativeEmojis();
+}

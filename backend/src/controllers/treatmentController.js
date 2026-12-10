@@ -26,12 +26,14 @@ const getTreatment = async (req, res, next) => {
 };
 
 /**
- * Get all treatments in knowledge base
+ * Get all treatments in knowledge base (optionally filtered by ?crop=)
  * GET /api/treatments
  */
 const getAllTreatments = async (req, res, next) => {
   try {
-    const treatments = await treatmentService.getAllTreatments();
+    const treatments = req.query.crop
+      ? await treatmentService.getTreatmentsByCrop(req.query.crop)
+      : await treatmentService.getAllTreatments();
     return res.status(200).json({
       success: true,
       count: treatments.length,

@@ -6,8 +6,15 @@
 
 class AnnadataVoiceAssistant {
   constructor() {
-    this.currentLanguage = 'hi'; // Default Hindi for Indian farmer accessibility
-    this.speechLangCode = 'hi-IN';
+    let savedLanguage = 'hl';
+    try {
+      const storedLanguage = localStorage.getItem('anna_lang');
+      if (['en', 'hi', 'hl'].includes(storedLanguage)) savedLanguage = storedLanguage;
+    } catch (e) {
+      console.warn('[VOICE ASSISTANT] Could not read saved language preference:', e.message);
+    }
+    this.currentLanguage = savedLanguage;
+    this.speechLangCode = savedLanguage === 'en' ? 'en-IN' : 'hi-IN';
     this.isListening = false;
     this.isSpeaking = false;
     this.autoSpeak = false;
@@ -235,17 +242,12 @@ class AnnadataVoiceAssistant {
   }
 
   /**
-   * Switch Active Language ('hi' | 'en' | 'mr')
+   * Switch active language ('hi' | 'en' | 'hl')
    */
   setLanguage(lang) {
+    if (!['hi', 'en', 'hl'].includes(lang)) return;
     this.currentLanguage = lang;
-    if (lang === 'hi') {
-      this.speechLangCode = 'hi-IN';
-    } else if (lang === 'mr') {
-      this.speechLangCode = 'mr-IN';
-    } else {
-      this.speechLangCode = 'en-IN';
-    }
+    this.speechLangCode = lang === 'en' ? 'en-IN' : 'hi-IN';
 
     if (this.recognition) {
       this.recognition.lang = this.speechLangCode;
@@ -253,6 +255,9 @@ class AnnadataVoiceAssistant {
 
     this.stopSpeaking();
     this.updateLanguageUI();
+    if (typeof window.applyLanguage === 'function' && window.i18n.lang() !== lang) {
+      window.applyLanguage(lang);
+    }
   }
 
   updateLanguageUI() {
@@ -261,11 +266,11 @@ class AnnadataVoiceAssistant {
     // Update Main Chatbot Page Language Buttons
     const btnEn = document.getElementById('lang-btn-en');
     const btnHi = document.getElementById('lang-btn-hi');
-    const btnMr = document.getElementById('lang-btn-mr');
+    const btnHl = document.getElementById('lang-btn-hl');
     if (btnEn && btnHi) {
       btnEn.className = lang === 'en' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
       btnHi.className = lang === 'hi' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
-      if (btnMr) btnMr.className = lang === 'mr' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
+      if (btnHl) btnHl.className = lang === 'hl' ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm';
     }
 
     // Update Input Placeholder
@@ -273,34 +278,50 @@ class AnnadataVoiceAssistant {
     if (input) {
       input.placeholder =
         lang === 'hi'
-          ? 'बीमारी, दवा की मात्रा, खाद (NPK), कीट या सरकारी योजना पूछें... (बोलें या लिखें)'
-          : lang === 'mr'
-            ? 'रोग, औषधाचे प्रमाण, खत वेळापत्रक किंवा हवामान विचारा... (बोला किंवा टाइप करा)'
-            : 'Ask about tomato diseases, dosages, NPK schedule, pests, or govt schemes...';
+          ? 'Fasal, mitti, khaad, sinchai, rog/keet, mausam ya yojna ke baare mein poochein...'
+          : lang === 'hl'
+            ? 'Fasal, soil, khaad, irrigation, rog/keet, weather ya schemes par sawaal likhein...'
+            : 'Ask about crops, soil, fertilizer, irrigation, pests, weather, or schemes...';
+    }
+
+    const welcome = document.getElementById('welcome-msg-text');
+    if (welcome) {
+      welcome.innerHTML = lang === 'hi'
+        ? 'नमस्ते किसान भाई! 🙏 मैं आपका <strong>अन्नदाता एआई सहायक</strong> हूँ।<br><br>आप 14 फसलों के रोग, गेहूं/धान समेत दूसरी फसलों की सामान्य खेती, मिट्टी, खाद, सिंचाई, कीट, मौसम और सरकारी योजनाओं के बारे में पूछ सकते हैं।'
+        : lang === 'hl'
+          ? 'Namaste Kisan Bhai! 🙏 Main aapka <strong>AnnadataAI Kisan Sahayak</strong> hoon.<br><br>Aap 14 supported crops ke rog, wheat/rice samet dusri faslon ki general kheti, soil, khaad, irrigation, pests, weather aur sarkari schemes ke baare mein pooch sakte hain.'
+          : 'Hello Farmer! 🙏 I am your <strong>AnnadataAI Kisan Assistant</strong>.<br><br>Ask about diseases in 14 supported crops, general farming for wheat/rice and other crops, soil, fertilizer, irrigation, pests, weather, or government schemes.';
     }
 
     // Update Quick Prompt Chips on chatbot.html
     const chipsContainer = document.getElementById('quick-chips-container');
     if (chipsContainer) {
-      if (lang === 'hi' || lang === 'mr') {
+      if (lang === 'hi') {
         chipsContainer.innerHTML = `
-          <button class="chip" onclick="window.sendQuickPrompt('अगेती झुलसा से बचाव कैसे करें?')">अगेती झुलसा बचाव 🛡️</button>
-          <button class="chip" onclick="window.sendQuickPrompt('मेरे टमाटर के पत्तों पर पीले धब्बे हैं, क्या करें?')">पीले धब्बे लक्षण 🟡</button>
-          <button class="chip" onclick="window.sendQuickPrompt('सफेद मक्खी और लीफ कर्ल वायरस का इलाज क्या है?')">सफेद मक्खी / मरोड़िया 🐛</button>
-          <button class="chip" onclick="window.sendQuickPrompt('टमाटर के लिए NPK खाद शेड्यूल बताएं')">NPK खाद शेड्यूल 🌿</button>
-          <button class="chip" onclick="window.sendQuickPrompt('टमाटर की सबसे अच्छी रोग प्रतिरोधी किस्म कौन सी है?')">उन्नत किस्में (Arka Rakshak) 🌱</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How do I manage rust in wheat?')">गेहूं का रोग 🌾</button>
+          <button class="chip" onclick="window.sendQuickPrompt('Rice crop leaves are turning yellow, what should I check?')">धान के पीले पत्ते 🌱</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How can I improve soil health?')">मिट्टी की सेहत 🌍</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How should I plan irrigation for my crop?')">सिंचाई योजना 💧</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How can I control pests using IPM?')">कीट नियंत्रण 🐛</button>
           <button class="chip" onclick="window.sendQuickPrompt('पीएम किसान और फसल बीमा योजना की जानकारी दें')">सरकारी योजनाएं 🏛️</button>
-          <button class="chip" onclick="window.sendQuickPrompt('इलाज के बाद क्या देखना चाहिए?')">रिकवरी जांच ✅</button>
+        `;
+      } else if (lang === 'hl') {
+        chipsContainer.innerHTML = `
+          <button class="chip" onclick="window.sendQuickPrompt('How do I manage rust in wheat?')">Wheat crop rog 🌾</button>
+          <button class="chip" onclick="window.sendQuickPrompt('Rice crop leaves are turning yellow, what should I check?')">Rice ke peele patte 🌱</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How can I improve soil health?')">Soil health 🌍</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How should I plan irrigation for my crop?')">Irrigation plan 💧</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How can I control pests using IPM?')">Pest control 🐛</button>
+          <button class="chip" onclick="window.sendQuickPrompt('PM-KISAN aur fasal bima yojna ki jankari dein')">Sarkari schemes 🏛️</button>
         `;
       } else {
         chipsContainer.innerHTML = `
-          <button class="chip" onclick="window.sendQuickPrompt('How can I prevent Early Blight in tomato?')">Prevent Early Blight 🛡️</button>
-          <button class="chip" onclick="window.sendQuickPrompt('My tomato leaves have yellow spots. What should I do?')">Yellow Spots 🟡</button>
-          <button class="chip" onclick="window.sendQuickPrompt('How to control whitefly and leaf curl virus?')">Whitefly & Leaf Curl 🐛</button>
-          <button class="chip" onclick="window.sendQuickPrompt('Give me the tomato NPK fertilizer schedule')">NPK Fertilizer Schedule 🌿</button>
-          <button class="chip" onclick="window.sendQuickPrompt('Which tomato variety gives highest yield and resistance?')">Best Varieties 🌱</button>
-          <button class="chip" onclick="window.sendQuickPrompt('Tell me about PM-KISAN and PMFBY schemes')">Govt Schemes 🏛️</button>
-          <button class="chip" onclick="window.sendQuickPrompt('What should I check after applying treatment?')">Post-Spray Recovery ✅</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How do I manage rust in wheat?')">Wheat disease 🌾</button>
+          <button class="chip" onclick="window.sendQuickPrompt('Rice crop leaves are turning yellow, what should I check?')">Rice leaf symptoms 🌱</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How can I improve soil health?')">Soil health 🌍</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How should I plan irrigation for my crop?')">Irrigation plan 💧</button>
+          <button class="chip" onclick="window.sendQuickPrompt('How can I control pests using IPM?')">Pest control 🐛</button>
+          <button class="chip" onclick="window.sendQuickPrompt('Tell me about PM-KISAN and crop insurance')">Govt schemes 🏛️</button>
         `;
       }
     }

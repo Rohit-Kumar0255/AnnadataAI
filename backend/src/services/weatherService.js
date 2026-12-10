@@ -40,6 +40,29 @@ const DISTRICT_COORDINATES = {
 // In-memory weather cache to prevent unnecessary external API load (TTL 15 minutes)
 const weatherCache = new Map();
 const CACHE_TTL_MS = 15 * 60 * 1000;
+const districtLocationCache = new Map();
+const LOCATION_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function normalizeLocationName(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function isMatchingState(resultState, requestedState) {
+  const result = normalizeLocationName(resultState);
+  const requested = normalizeLocationName(requestedState);
+  if (result === requested) return true;
+
+  const aliases = {
+    delhi: ['nationalcapitalterritoryofdelhi', 'nctofdelhi'],
+    dadraandnagarhavelianddamananddiu: ['dadraandnagarhaveli', 'damananddiu'],
+    puducherry: ['pondicherry'],
+    uttarakhand: ['uttaranchal'],
+    odisha: ['orissa']
+  };
+
+  return (aliases[requested] || []).includes(result);
+}
 
 class WeatherService {
   /**
@@ -75,6 +98,59 @@ class WeatherService {
       lon: 73.7898,
       region: 'Western Maharashtra'
     };
+  }
+
+  async resolveDistrictLocation(district, state, lat, lon) {
+    if (lat != null && lon != null && !isNaN(Number(lat)) && !isNaN(Number(lon))) {
+      return this.resolveLocation(district, lat, lon);
+    }
+
+    const key = normalizeLocationName(district);
+    const mapped = DISTRICT_COORDINATES[key];
+    if (mapped) return this.resolveLocation(district);
+    if (!district || !state) return this.resolveLocation(district);
+
+    const cacheKey = `${key}|${normalizeLocationName(state)}`;
+    const cachedLocation = districtLocationCache.get(cacheKey);
+    if (cachedLocation && Date.now() - cachedLocation.timestamp < LOCATION_CACHE_TTL_MS) {
+      return cachedLocation.location;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    let response;
+    try {
+      const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(district)}&count=100&language=en&format=json`;
+      response = await fetch(url, { signal: controller.signal });
+    } finally {
+      clearTimeout(timeoutId);
+    }
+    if (!response.ok) {
+      throw new Error(`Open-Meteo geocoding returned HTTP ${response.status}`);
+    }
+
+    const geocodingData = await response.json();
+    const districtKey = normalizeLocationName(district);
+    const result = (geocodingData.results || []).find(location =>
+      location.country_code === 'IN'
+      && normalizeLocationName(location.name) === districtKey
+      && isMatchingState(location.admin1, state)
+      && Number.isFinite(Number(location.latitude))
+      && Number.isFinite(Number(location.longitude))
+    );
+    if (!result) {
+      throw new Error(`Could not resolve district "${district}" in "${state}"`);
+    }
+
+    const location = {
+      districtName: district,
+      state,
+      lat: Number(result.latitude),
+      lon: Number(result.longitude),
+      region: result.admin1 || state
+    };
+    districtLocationCache.set(cacheKey, { timestamp: Date.now(), location });
+    return location;
   }
 
   /**
@@ -261,8 +337,8 @@ class WeatherService {
   /**
    * Retrieves comprehensive location-aware weather and disease intelligence
    */
-  async getWeatherIntelligence(district, lat, lon) {
-    const loc = this.resolveLocation(district, lat, lon);
+  async getWeatherIntelligence(district, lat, lon, state) {
+    const loc = await this.resolveDistrictLocation(district, state, lat, lon);
     const weather = await this.fetchLiveWeather(loc.lat, loc.lon);
     const riskAssessment = this.evaluateDiseaseRisks(
       weather.temperature,

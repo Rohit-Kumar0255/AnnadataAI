@@ -48,8 +48,8 @@ const UserSchema = new mongoose.Schema(
     },
     preferredLanguage: {
       type: String,
-      enum: ['en', 'hi', 'mr', 'te', 'ta', 'kn', 'bn'],
-      default: 'en'
+      enum: ['en', 'hi', 'hl', 'mr', 'te', 'ta', 'kn', 'bn'],
+      default: 'hl'
     },
     specialization: {
       type: String,

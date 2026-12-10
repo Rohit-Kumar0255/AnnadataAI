@@ -1,5 +1,23 @@
 const { CropRecord } = require('../models');
 
+const DEFAULT_CROP_VARIETIES = {
+  Tomato: 'Arka Rakshak',
+  Potato: 'Kufri Jyoti',
+  Apple: 'Royal Delicious',
+  Maize: 'DHM-117 Hybrid',
+  Grape: 'Thompson Seedless',
+  'Pepper (Bell)': 'California Wonder',
+  Strawberry: 'Chandler',
+  Orange: 'Nagpur Mandarin',
+  Peach: 'Shan-e-Punjab',
+  Cherry: 'Stella',
+  Squash: 'Australian Green',
+  Soybean: 'JS-335',
+  Blueberry: 'Biloxi',
+  Raspberry: 'Heritage',
+  'Auto-Detect': 'Mixed / General Crop'
+};
+
 /**
  * Register a new crop plot
  * POST /api/crops
@@ -7,11 +25,13 @@ const { CropRecord } = require('../models');
 const createCrop = async (req, res, next) => {
   try {
     const { cropType, variety, plotName, areaAcres, sowingDate, soilType, irrigationType, notes } = req.body;
+    const normalizedCropType = (cropType && cropType.trim()) || 'Tomato';
+    const defaultVariety = DEFAULT_CROP_VARIETIES[normalizedCropType] || 'Standard Variety';
 
     const crop = await CropRecord.create({
       farmerId: req.user.id,
-      cropType: cropType || 'Tomato',
-      variety: variety || 'Hybrid Tomato',
+      cropType: normalizedCropType,
+      variety: (variety && variety.trim()) || defaultVariety,
       plotName,
       areaAcres,
       sowingDate: sowingDate || Date.now(),

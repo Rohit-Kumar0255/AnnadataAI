@@ -158,6 +158,25 @@ async function runChatbotTests() {
     console.log('  ✔ 2C: Hindi recovery monitoring query returned post-spray checks');
 
     // -------------------------------------------------------------
+    // Test 2D: Multi-Crop Support & Hinglish Replies
+    // -------------------------------------------------------------
+    console.log('\n[TEST 2D] Testing Multi-Crop Guidance & Hinglish...');
+    const resWheat = await chatRequest('How do I manage rust in wheat?', 'hl');
+    assert.strictEqual(resWheat.status, 200);
+    assert.strictEqual(resWheat.body.language, 'hl');
+    assert(resWheat.body.reply.toLowerCase().includes('wheat'));
+    assert(!resWheat.body.reply.toLowerCase().includes('tomato'));
+    assert(!/[\u0900-\u097F]/.test(resWheat.body.reply), 'Hinglish reply should use Latin script');
+    console.log('  ✔ Wheat question is handled as agriculture, not rejected or answered as tomato');
+
+    const resApple = await chatRequest('How do I manage apple scab?', 'hl');
+    assert.strictEqual(resApple.status, 200);
+    assert.strictEqual(resApple.body.language, 'hl');
+    assert(resApple.body.reply.includes('Apple'));
+    assert(!/[\u0900-\u097F]/.test(resApple.body.reply), 'Hinglish reply should use Latin script');
+    console.log('  ✔ Supported non-tomato crop disease uses its crop-specific knowledge and Hinglish');
+
+    // -------------------------------------------------------------
     // Test 3: Context-Aware Responses (Historical Linkage)
     // -------------------------------------------------------------
     console.log('\n[TEST 3] Testing Context-Aware Historical Resolution...');

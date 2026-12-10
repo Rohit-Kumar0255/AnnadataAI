@@ -1,9 +1,27 @@
+const treatmentService = require('./treatmentService');
+
 /**
- * AnnadataAI - Extended Indian Agricultural Knowledge & Reference Data Service
- * Supplements the 4 core MobileNetV2 Tomato classes in TreatmentRecord with
- * ICAR/IIHR-aligned crop protection, pest management, fertigation schedules,
- * disease-tolerant varieties, seasonal calendars, and farmer support schemes.
+ * AnnadataAI - Multi-Crop Agricultural Knowledge & Reference Data Service
+ * Supports all 14 AI-trained crops across 38 classes plus ICAR IPM pest,
+ * fertigation, varieties, seasonal calendars, and farmer support schemes.
  */
+
+const SUPPORTED_CROPS = [
+  { id: 'Tomato', icon: '🍅', nameEn: 'Tomato', nameHi: 'टमाटर', nameHl: 'Tamatar (Tomato)', classCount: 10, season: 'Kharif / Rabi / Zaid', keyVarieties: 'Arka Rakshak, Arka Samrat, Abhinav' },
+  { id: 'Potato', icon: '🥔', nameEn: 'Potato', nameHi: 'आलू', nameHl: 'Aloo (Potato)', classCount: 3, season: 'Rabi', keyVarieties: 'Kufri Jyoti, Kufri Bahar, Kufri Himalini' },
+  { id: 'Apple', icon: '🍎', nameEn: 'Apple', nameHi: 'सेब', nameHl: 'Seb (Apple)', classCount: 4, season: 'Temperate Perennial', keyVarieties: 'Royal Delicious, Red Delicious, Ambri' },
+  { id: 'Maize', icon: '🌽', nameEn: 'Maize (Corn)', nameHi: 'मक्का', nameHl: 'Makka (Maize)', classCount: 4, season: 'Kharif / Rabi', keyVarieties: 'DHM-117, HQPM-1, Vivek QPM-9' },
+  { id: 'Grape', icon: '🍇', nameEn: 'Grape', nameHi: 'अंगूर', nameHl: 'Angoor (Grape)', classCount: 4, season: 'Perennial (Nashik/Sangli)', keyVarieties: 'Thompson Seedless, Sharad Seedless, Sonaka' },
+  { id: 'Pepper (Bell)', icon: '🫑', nameEn: 'Bell Pepper (Capsicum)', nameHi: 'शिमला मिर्च', nameHl: 'Shimla Mirch (Bell Pepper)', classCount: 2, season: 'Kharif / Polyhouse', keyVarieties: 'California Wonder, Arka Mohini, Indra' },
+  { id: 'Strawberry', icon: '🍓', nameEn: 'Strawberry', nameHi: 'स्ट्रॉबेरी', nameHl: 'Strawberry', classCount: 2, season: 'Rabi / Cool Hills', keyVarieties: 'Chandler, Winter Dawn, Camarosa' },
+  { id: 'Peach', icon: '🍑', nameEn: 'Peach', nameHi: 'आड़ू', nameHl: 'Aadu (Peach)', classCount: 2, season: 'Sub-temperate', keyVarieties: 'Shan-e-Punjab, Prabhat, Flordasun' },
+  { id: 'Cherry', icon: '🍒', nameEn: 'Cherry', nameHi: 'चेरी', nameHl: 'Cherry', classCount: 2, season: 'Temperate Hills', keyVarieties: 'Stella, Bing, Makhmali' },
+  { id: 'Orange', icon: '🍊', nameEn: 'Orange (Citrus)', nameHi: 'संतरा', nameHl: 'Santra (Orange)', classCount: 1, season: 'Ambia / Mrig Bahar', keyVarieties: 'Nagpur Mandarin, Kinnow, Coorg Mandarin' },
+  { id: 'Squash', icon: '🎃', nameEn: 'Squash / Pumpkin', nameHi: 'कद्दू / स्क्वैश', nameHl: 'Kaddu / Squash', classCount: 1, season: 'Kharif / Zaid', keyVarieties: 'Australian Green, Pusa Alankar' },
+  { id: 'Soybean', icon: '🫘', nameEn: 'Soybean', nameHi: 'सोयाबीन', nameHl: 'Soybean', classCount: 1, season: 'Kharif', keyVarieties: 'JS-335, JS-9560, NRC-86' },
+  { id: 'Blueberry', icon: '🫐', nameEn: 'Blueberry', nameHi: 'ब्लूबेरी', nameHl: 'Blueberry', classCount: 1, season: 'Cool Acidic Loam', keyVarieties: 'Biloxi, Emerald, Jewel' },
+  { id: 'Raspberry', icon: '🍇', nameEn: 'Raspberry', nameHi: 'रास्पबेरी', nameHl: 'Raspberry', classCount: 1, season: 'Temperate Hills', keyVarieties: 'Heritage, Autumn Bliss' }
+];
 
 const EXTENDED_DISEASES = [
   {
@@ -337,8 +355,11 @@ const SEASONAL_CALENDAR = [
 
 class AgriDataService {
   getOverview() {
+    const allTreatments = treatmentService.getStaticTreatments();
     return {
       stats: {
+        supportedCropsCount: SUPPORTED_CROPS.length,
+        trainedClassesCount: allTreatments.length,
         extendedDiseasesCount: EXTENDED_DISEASES.length,
         pestsCount: PEST_MANAGEMENT.length,
         fertigationStagesCount: FERTIGATION_SCHEDULE.length,
@@ -346,6 +367,8 @@ class AgriDataService {
         schemesCount: GOVT_SCHEMES.length,
         seasonsCount: SEASONAL_CALENDAR.length
       },
+      supportedCrops: SUPPORTED_CROPS,
+      allClassTreatments: allTreatments,
       extendedDiseases: EXTENDED_DISEASES,
       pests: PEST_MANAGEMENT,
       fertigationSchedule: FERTIGATION_SCHEDULE,
@@ -353,6 +376,14 @@ class AgriDataService {
       schemes: GOVT_SCHEMES,
       seasonalCalendar: SEASONAL_CALENDAR
     };
+  }
+
+  getSupportedCrops() {
+    return SUPPORTED_CROPS;
+  }
+
+  getAllClassTreatments(cropFilter = null) {
+    return treatmentService.getStaticTreatments(cropFilter);
   }
 
   getExtendedDiseases() {

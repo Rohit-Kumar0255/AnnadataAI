@@ -1,8 +1,19 @@
 const path = require('path');
+const fs = require('fs');
 const { DiseaseDiagnosis, CropRecord, ExpertReview, User, Notification } = require('../models');
 const aiService = require('../services/aiService');
 const treatmentService = require('../services/treatmentService');
 const weatherService = require('../services/weatherService');
+
+const removeUploadedFile = async (filePath) => {
+  if (!filePath) return;
+
+  try {
+    await fs.promises.unlink(filePath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+};
 
 /**
  * Upload leaf photograph and execute AI diagnosis + severity + ICAR treatments
@@ -20,6 +31,7 @@ const diagnoseLeaf = async (req, res, next) => {
     const { cropRecordId, farmerNotes, requestExpertReview } = req.body;
 
     if (!cropRecordId) {
+      await removeUploadedFile(req.file.path);
       return res.status(400).json({
         success: false,
         error: 'Crop plot ID (cropRecordId) is required to associate diagnosis with a field.'
@@ -29,6 +41,7 @@ const diagnoseLeaf = async (req, res, next) => {
     // Verify crop record belongs to farmer
     const crop = await CropRecord.findById(cropRecordId);
     if (!crop) {
+      await removeUploadedFile(req.file.path);
       return res.status(404).json({
         success: false,
         error: 'Referenced crop plot was not found.'
@@ -36,6 +49,7 @@ const diagnoseLeaf = async (req, res, next) => {
     }
 
     if (crop.farmerId.toString() !== req.user.id && req.user.role !== 'admin') {
+      await removeUploadedFile(req.file.path);
       return res.status(403).json({
         success: false,
         error: 'Unauthorized. You do not own this crop record.'
@@ -45,6 +59,52 @@ const diagnoseLeaf = async (req, res, next) => {
     // 1. Invoke Python AI microservice (Classification + Color-Space Severity)
     const localImagePath = req.file.path;
     const aiResult = await aiService.predictImage(localImagePath);
+    const confidenceScore = Number(aiResult.confidence_score);
+
+    if (!Number.isFinite(confidenceScore)) {
+      await removeUploadedFile(localImagePath);
+      const error = new Error('AI inference returned an invalid confidence score.');
+      error.statusCode = 502;
+      throw error;
+    }
+
+    const normalizeCropName = (value) => String(value || '')
+      .toLowerCase()
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const selectedCrop = normalizeCropName(crop.cropType);
+    const predictedCrop = normalizeCropName(aiResult.crop_name);
+    const aliasesMatch = (selected, predicted) =>
+      selected === predicted ||
+      selected === 'auto detect' ||
+      selected === 'auto' ||
+      selected === 'multi crop' ||
+      (selected.includes('corn') && predicted.includes('maize')) ||
+      (predicted.includes('corn') && selected.includes('maize')) ||
+      (selected.includes('pepper') && predicted.includes('pepper')) ||
+      (selected.includes('capsicum') && predicted.includes('pepper')) ||
+      (selected.includes('cherry') && predicted.includes('cherry')) ||
+      (selected.includes('citrus') && predicted.includes('orange')) ||
+      (selected.includes('orange') && predicted.includes('orange'));
+
+    if (confidenceScore >= 0.60 && predictedCrop && selectedCrop && !aliasesMatch(selectedCrop, predictedCrop)) {
+      await removeUploadedFile(localImagePath);
+      return res.status(422).json({
+        success: false,
+        error: `The uploaded image appears to be ${aiResult.crop_name}, but the selected crop plot is ${crop.cropType}. Please select the correct crop plot or upload a matching leaf photograph.`,
+        mismatch: {
+          selectedCrop: crop.cropType,
+          predictedCrop: aiResult.crop_name
+        },
+        cropRecognition: {
+          status: 'plot_mismatch',
+          predictedCrop: aiResult.crop_name,
+          confidenceScore
+        }
+      });
+    }
 
     // 2. Obtain regional weather context & disease risk
     const farmer = await User.findById(req.user.id);
@@ -136,6 +196,7 @@ const diagnoseLeaf = async (req, res, next) => {
       message: 'AI Leaf Diagnosis and Severity Assessment completed successfully',
       diagnosis: {
         id: diagnosis._id,
+        cropName: diagnosis.cropName,
         cropPlot: crop.plotName,
         diseaseName: diagnosis.diseaseName,
         commonName: treatmentGuidance ? treatmentGuidance.commonName : diagnosis.diseaseName,

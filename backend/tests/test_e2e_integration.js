@@ -403,13 +403,11 @@ async function runE2ETests() {
       assert.strictEqual(triageData.diagnosis.expertReviewRequested, true);
       assert.ok(triageData.diagnosis.expertReviewId);
 
-      // Verify ExpertReview document in MongoDB Atlas
       const reviewDoc = await ExpertReview.findById(triageData.diagnosis.expertReviewId);
       assert.ok(reviewDoc, 'ExpertReview document not found on MongoDB Atlas');
       assert.strictEqual(reviewDoc.status, 'pending');
       assert.strictEqual(reviewDoc.escalationReason, 'low_confidence');
 
-      // Verify Notification document in MongoDB Atlas
       const notifDoc = await Notification.findOne({
         userId: farmer1User.id,
         referenceId: reviewDoc._id

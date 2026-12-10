@@ -25,7 +25,7 @@ const ChatMessageSchema = new mongoose.Schema(
     },
     language: {
       type: String,
-      enum: ['en', 'hi', 'mr', 'te', 'ta', 'kn', 'bn'],
+      enum: ['en', 'hi', 'hl', 'mr', 'te', 'ta', 'kn', 'bn'],
       default: 'en'
     },
     detectedIntent: {

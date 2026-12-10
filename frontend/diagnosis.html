@@ -13,7 +13,7 @@
   <header class="navbar">
     <div class="container nav-container">
       <a href="index.html" class="brand-logo">
-        <div class="brand-icon">🌱</div>
+        <div class="brand-icon"><img class="brand-mark" src="images/multicrop-logo.svg" alt=""></div>
         <div>
           <span data-i18n="brand_name">AnnadataAI</span>
           <span class="brand-subtitle" data-i18n="brand_subtitle_diag">Rog Nidaan Report</span>
@@ -138,13 +138,14 @@
             </div>
           </div>
 
-          <!-- Class Probabilities Table -->
-          <div>
-            <h4 style="font-size: 0.9rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 0.5rem;" data-i18n="diag_probs_title">
-              Baki Bimariyon ki Sambhavna
-            </h4>
-            <div id="probabilities-list" style="display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.85rem;"></div>
+          <div style="padding: 1rem; background: var(--bg-subtle); border-radius: var(--radius-md);">
+            <h4 id="disease-info-heading" style="color: var(--primary-dark); font-weight: 700; margin-bottom: 0.5rem;">🌿 Bimari ke baare mein</h4>
+            <p id="disease-info-intro" style="font-size: 0.9rem; margin-bottom: 0.6rem;"></p>
+            <strong id="disease-symptoms-label" style="font-size: 0.88rem;">Aam lakshan:</strong>
+            <ul id="disease-symptoms-list" style="padding-left: 1.25rem; margin: 0.35rem 0 0.6rem; font-size: 0.88rem;"></ul>
+            <p id="disease-info-note" style="font-size: 0.8rem; color: var(--text-muted); margin: 0;"></p>
           </div>
+
         </div>
       </div>
 
@@ -280,13 +281,14 @@
         return {
           en: { title: 'Healthy Crop', sub: 'No active pathogen detected' },
           hi: { title: 'स्वस्थ फसल', sub: 'कोई सक्रिय रोग नहीं पाया गया' },
-          hl: { title: 'Healthy Crop', sub: 'Swasth Fasal (Koi rog nahi)' }
+          hl: { title: 'Swasth Fasal', sub: 'Koi active rog nahi mila' }
         };
       }
+      const diseaseName = diseaseRaw.split('___').pop().replace(/_/g, ' ');
       return {
-        en: { title: diseaseRaw.replace('Tomato___', '').replace(/_/g, ' '), sub: 'Tomato Crop Diagnosis' },
-        hi: { title: diseaseRaw.replace('Tomato___', '').replace(/_/g, ' '), sub: 'टमाटर फसल रोग निदान' },
-        hl: { title: diseaseRaw.replace('Tomato___', '').replace(/_/g, ' '), sub: 'Tamatar Fasal Rog Nidaan' }
+        en: { title: diseaseName, sub: 'Crop disease diagnosis' },
+        hi: { title: diseaseName, sub: 'फसल रोग निदान' },
+        hl: { title: diseaseName, sub: 'Fasal rog nidaan' }
       };
     }
 
@@ -295,19 +297,65 @@
       const lang = i18n.lang();
       const diseaseRaw = currentDiagnosis.diseaseName;
       const localized = getDiseaseLocalized(diseaseRaw)[lang];
+      const treatmentName = currentTreatment && (
+        lang === 'hi'
+          ? currentTreatment.commonNameHi
+          : (lang === 'hl' ? currentTreatment.commonNameHl : currentTreatment.commonNameEn)
+      );
+      const displayedDiseaseName = treatmentName || localized.title;
 
-      document.getElementById('disease-title').textContent = localized.title;
+      document.getElementById('disease-title').textContent = displayedDiseaseName;
       document.getElementById('disease-subtitle').textContent = localized.sub;
+      document.getElementById('disease-info-heading').textContent = i18n.pick({
+        en: '🌿 About this disease',
+        hi: '🌿 इस रोग के बारे में',
+        hl: '🌿 Bimari ke baare mein'
+      });
+      document.getElementById('disease-info-intro').textContent = i18n.pick({
+        en: `The AI result for this scan is ${displayedDiseaseName}. Common signs include:`,
+        hi: `इस स्कैन का एआई अनुमान ${displayedDiseaseName} है। इस रोग के आम लक्षण:`,
+        hl: `Is scan ka AI result ${displayedDiseaseName} hai. Is rog ke aam lakshan:`
+      });
+      document.getElementById('disease-symptoms-label').textContent = i18n.pick({
+        en: 'Common symptoms:',
+        hi: 'आम लक्षण:',
+        hl: 'Aam lakshan:'
+      });
+      const diseaseSymptoms = currentTreatment && Array.isArray(currentTreatment.symptoms)
+        ? currentTreatment.symptoms.slice(0, 3)
+        : [];
+      document.getElementById('disease-symptoms-list').innerHTML = diseaseSymptoms.length
+        ? diseaseSymptoms.map(symptom => `<li>${ui.escapeHtml(symptom)}</li>`).join('')
+        : `<li>${i18n.pick({
+          en: 'Symptom details are not available for this disease yet.',
+          hi: 'इस रोग के लक्षणों की जानकारी अभी उपलब्ध नहीं है।',
+          hl: 'Is rog ke lakshan ki jaankari abhi available nahi hai.'
+        })}</li>`;
+      document.getElementById('disease-info-note').textContent = i18n.pick({
+        en: 'AI results are guidance, not a confirmed diagnosis. Ask an expert if you are unsure.',
+        hi: 'एआई का परिणाम सलाह है, पक्का निदान नहीं। संदेह हो तो विशेषज्ञ से पूछें।',
+        hl: 'AI ka result salah hai, final diagnosis nahi. Shak ho to expert se poochein.'
+      });
 
       const plotName = currentDiagnosis.cropRecordId ? currentDiagnosis.cropRecordId.plotName : i18n.pick({ en: 'General Plot', hi: 'सामान्य खेत', hl: 'General Plot' });
+      const cropName = currentDiagnosis.cropName || (currentDiagnosis.cropRecordId && currentDiagnosis.cropRecordId.cropType) || i18n.pick({ en: 'Unknown crop', hi: 'अज्ञात फसल', hl: 'Unknown crop' });
+      const cropLbl = i18n.pick({ en: 'Crop', hi: 'फसल', hl: 'Fasal' });
       const plotLbl = i18n.pick({ en: 'Plot', hi: 'खेत', hl: 'Khet' });
-      const scanLbl = i18n.pick({ en: 'Scanned', hi: 'जांच तिथि', hl: 'Scan Date' });
-      document.getElementById('plot-meta').textContent = `${plotLbl}: ${plotName} • ${scanLbl}: ${ui.formatDate(currentDiagnosis.createdAt)}`;
+      const scanLbl = i18n.pick({ en: 'Scanned', hi: 'जांच तिथि', hl: 'Jaanch ki Tareekh' });
+      document.getElementById('plot-meta').textContent = `${cropLbl}: ${cropName} • ${plotLbl}: ${plotName} • ${scanLbl}: ${ui.formatDate(currentDiagnosis.createdAt)}`;
       document.getElementById('scan-date').textContent = ui.formatDate(currentDiagnosis.createdAt);
 
       document.getElementById('badge-confidence').innerHTML = ui.renderConfidenceBadge(currentDiagnosis.confidenceTier, currentDiagnosis.confidenceScore);
       document.getElementById('badge-severity').innerHTML = ui.renderSeverityBadge(currentDiagnosis.severityAssessment.severityCategory, currentDiagnosis.severityAssessment.severityPercentage);
-      document.getElementById('badge-status').textContent = currentDiagnosis.diagnosticStatus;
+      const diagnosticStatus = String(currentDiagnosis.diagnosticStatus || '').toUpperCase();
+      const statusLabels = {
+        CONFIRMED: { en: 'Confirmed', hi: 'पुष्ट', hl: 'Pushti Hui' },
+        UNCERTAIN: { en: 'Uncertain', hi: 'अनिश्चित', hl: 'Abhi Pakka Nahi' },
+        ESCALATED: { en: 'Expert Review Needed', hi: 'विशेषज्ञ समीक्षा आवश्यक', hl: 'Expert Salah Zaroori' }
+      };
+      document.getElementById('badge-status').textContent = statusLabels[diagnosticStatus]
+        ? i18n.pick(statusLabels[diagnosticStatus])
+        : currentDiagnosis.diagnosticStatus;
 
       let imgUrl = currentDiagnosis.imagePath;
       if (imgUrl.includes('uploads')) {
@@ -324,17 +372,6 @@
       const confPct = ((currentDiagnosis.confidenceScore || 0) * 100).toFixed(1);
       document.getElementById('confidence-pct').textContent = `${confPct}%`;
       document.getElementById('confidence-bar').style.width = `${confPct}%`;
-
-      const probContainer = document.getElementById('probabilities-list');
-      if (currentDiagnosis.classProbabilities) {
-        const probs = currentDiagnosis.classProbabilities;
-        probContainer.innerHTML = Object.entries(probs).map(([cls, val]) => `
-          <div style="display: flex; justify-content: space-between; padding: 0.25rem 0; border-bottom: 1px dashed var(--border-color);">
-            <span>${cls.replace('Tomato___', '').replace(/_/g, ' ')}</span>
-            <strong>${(val * 100).toFixed(1)}%</strong>
-          </div>
-        `).join('');
-      }
 
       if (currentTreatment) {
         document.getElementById('organic-formulation').textContent = currentTreatment.organicRemedy.formulation || 'Bio-protectant';
@@ -402,7 +439,7 @@
             </div>
           `;
         } else if (status === 'completed') {
-          const cleanDiag = expReview.expertDiagnosis ? expReview.expertDiagnosis.replace('Tomato___', '').replace(/_/g, ' ') : 'Confirmed Pathogen';
+          const cleanDiag = expReview.expertDiagnosis ? expReview.expertDiagnosis.split('___').pop().replace(/_/g, ' ') : 'Confirmed Pathogen';
           expCard.innerHTML = `
             <div class="card" style="border-left: 6px solid var(--primary); background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%); padding: 1.25rem;">
               <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
@@ -416,8 +453,8 @@
                   </div>
                 </div>
                 <div style="display: flex; gap: 0.5rem;">
-                  <span class="badge badge-info">${i18n.pick({ en: 'Confidence:', hi: 'विश्वास:', hl: 'Confidence:' })} ${expReview.expertConfidence || 'High'}</span>
-                  <span class="badge badge-warning">${i18n.pick({ en: 'Severity:', hi: 'गंभीरता:', hl: 'Severity:' })} ${expReview.severityCategory || 'Moderate'}</span>
+                  <span class="badge badge-info">${i18n.pick({ en: 'Confidence:', hi: 'विश्वास:', hl: 'Bharosa:' })} ${expReview.expertConfidence || 'High'}</span>
+                  <span class="badge badge-warning">${i18n.pick({ en: 'Severity:', hi: 'गंभीरता:', hl: 'Gambhirta:' })} ${expReview.severityCategory || 'Moderate'}</span>
                 </div>
               </div>
 
@@ -435,7 +472,7 @@
             </div>
           `;
         } else {
-          let statusText = i18n.pick({ en: 'Pending Agronomist Triage', hi: 'विशेषज्ञ समीक्षा लंबित', hl: 'Expert Review Pending' });
+          let statusText = i18n.pick({ en: 'Pending Agronomist Triage', hi: 'विशेषज्ञ समीक्षा लंबित', hl: 'Expert ki jaanch baaki' });
           let desc = i18n.pick({
             en: 'Your leaf photograph is in the expert evaluation queue. An agronomist will review symptoms shortly.',
             hi: 'आपकी पत्ती की फोटो विशेषज्ञ समीक्षा कतार में है। कृषि वैज्ञानिक जल्द ही जांच करेंगे।',
@@ -444,11 +481,11 @@
           let badgeClass = 'badge-warning';
 
           if (status === 'assigned') {
-            statusText = i18n.pick({ en: `Assigned to ${expertName}`, hi: `${expertName} को सौंपा गया`, hl: `${expertName} ko assign kiya` });
+            statusText = i18n.pick({ en: `Assigned to ${expertName}`, hi: `${expertName} को सौंपा गया`, hl: `${expertName} ko jaanch ke liye bheja` });
             desc = i18n.pick({ en: `Case has been picked up by ${expertName}.`, hi: `${expertName} द्वारा मामले की जांच शुरू हो गई है।`, hl: `${expertName} case ki jaanch kar rahe hain.` });
             badgeClass = 'badge-info';
           } else if (status === 'in_review') {
-            statusText = i18n.pick({ en: 'Information Submitted — In Review', hi: 'जानकारी प्राप्त — समीक्षा जारी', hl: 'Jaankari Bhej Di — Review Chalu Hai' });
+            statusText = i18n.pick({ en: 'Information Submitted — In Review', hi: 'जानकारी प्राप्त — समीक्षा जारी', hl: 'Jaankari mil gayi — jaanch jaari' });
             desc = i18n.pick({ en: 'Your follow-up details have been received.', hi: 'आपका अनुवर्ती उत्तर प्राप्त हो गया है।', hl: 'Aapka follow-up jawab expert ko mil gaya hai.' });
             badgeClass = 'badge-info';
           }
@@ -475,7 +512,7 @@
         expertBtn.disabled = true;
         expertBtn.classList.remove('btn-secondary');
         expertBtn.classList.add('btn-outline');
-        expertBtn.innerHTML = i18n.pick({ en: '✔ Expert Review Queued', hi: '✔ विशेषज्ञ समीक्षा कतारबद्ध', hl: '✔ Expert Review Queued' });
+        expertBtn.innerHTML = i18n.pick({ en: '✔ Expert Review Queued', hi: '✔ विशेषज्ञ समीक्षा कतारबद्ध', hl: '✔ Expert ko jaanch ke liye bheja' });
       }
     }
 
@@ -544,7 +581,7 @@
             hi: 'आपका मामला कृषि विशेषज्ञ जांच के लिए भेज दिया गया है!',
             hl: 'Aapka case expert review queue mein add ho gaya hai!'
           }), 'success');
-          btn.innerHTML = i18n.pick({ en: '✔ Expert Review Queued', hi: '✔ विशेषज्ञ समीक्षा कतारबद्ध', hl: '✔ Expert Review Queued' });
+          btn.innerHTML = i18n.pick({ en: '✔ Expert Review Queued', hi: '✔ विशेषज्ञ समीक्षा कतारबद्ध', hl: '✔ Expert ko jaanch ke liye bheja' });
         }
       } catch (err) {
         ui.showToast(err.message, 'error');

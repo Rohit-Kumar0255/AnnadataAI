@@ -13,7 +13,7 @@
   <header class="navbar">
     <div class="container nav-container">
       <a href="index.html" class="brand-logo">
-        <div class="brand-icon">🌱</div>
+        <div class="brand-icon"><img class="brand-mark" src="images/multicrop-logo.svg" alt=""></div>
         <div>
           <span data-i18n="brand_name">AnnadataAI</span>
           <span class="brand-subtitle" data-i18n="brand_subtitle">Fasal Health Portal</span>
@@ -21,7 +21,6 @@
       </a>
 
       <ul class="nav-menu">
-        <li><a href="index.html" class="nav-link active"><span data-i18n="nav_home">Home</span></a></li>
         <li><a href="dashboard.html" class="nav-link"><span data-i18n="nav_dashboard">Dashboard</span></a></li>
         <li><a href="upload.html" class="nav-link"><span data-i18n="nav_scan">Fasal Scan</span></a></li>
         <li><a href="treatment.html" class="nav-link"><span data-i18n="nav_agri_hub">Krishi Hub</span></a></li>
@@ -60,7 +59,7 @@
               Rog pehchaan se poori recovery tak aapki fasal ka sachcha saathi.
             </h2>
             <p style="font-size: 1.05rem; color: var(--text-secondary); margin-bottom: 1.75rem; max-width: 580px;" data-i18n-html="hero_description_html">
-              Prabhavit patte ki photo kheenchein. AnnadataAI <strong>93.8% tested accuracy</strong> ke saath rog ki pehchaan karta hai, infected area % naapta hai, din-by-din recovery track karta hai aur <strong>Kisan Sahayak AI</strong> voice support deta hai.
+              Prabhavit patte ki photo upload karein. AnnadataAI 14 supported faslon ke possible rog batata hai, affected area ka andaza lagata hai aur recovery track karta hai. Doubtful result ko expert se verify karayein.
             </p>
 
             <div style="display: flex; gap: 0.9rem; flex-wrap: wrap;">
@@ -87,7 +86,7 @@
                 <span style="font-size: 0.84rem; color: var(--text-muted); font-weight: 600;" data-i18n="live_doctor_districts">📍 33+ Bhartiya Jile</span>
               </div>
               <div style="text-align: center; padding: 1.4rem; background: linear-gradient(135deg, var(--primary-surface), #dcfce7); border-radius: var(--radius-md); margin-bottom: 1.25rem; border: 1px solid rgba(21, 128, 61, 0.14);">
-                <div style="font-size: 3.4rem; margin-bottom: 0.4rem;">🍅</div>
+                <img class="multi-crop-hero-logo" src="images/multicrop-logo.svg" alt="" aria-hidden="true">
                 <h3 style="color: var(--primary-dark); font-weight: 800; font-size: 1.25rem;" data-i18n="live_doctor_title">Tamatar, Aloo &amp; Mirch Suraksha</h3>
                 <p style="font-size: 0.88rem; color: var(--text-secondary); margin-top: 0.25rem;" data-i18n="live_doctor_desc">
                   Tamatar, Aloo &amp; Mirch: Ageti Jhulsa, Pacheti Jhulsa, Jivanu Dhabba &amp; Keet Control
@@ -108,8 +107,8 @@
           <div class="hero-stat-item">
             <div class="hero-stat-icon">🎯</div>
             <div>
-              <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary-dark);" data-i18n="stat_val_1">93.8%</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;" data-i18n="stat_lbl_1">AI Test Accuracy</div>
+              <div style="font-size: 1.35rem; font-weight: 800; color: var(--primary-dark);" data-i18n="stat_val_1">14 Crops</div>
+              <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;" data-i18n="stat_lbl_1">38 Disease Classes</div>
             </div>
           </div>
           <div class="hero-stat-item">
@@ -193,39 +192,39 @@
         </div>
 
         <div class="grid grid-4">
-          <a href="disease-details.html?disease=Tomato___bacterial_spot" style="text-decoration: none;">
+          <a href="disease-details.html?disease=Apple___Apple_scab" style="text-decoration: none;">
             <div class="card card-interactive" style="text-align: center; height: 100%;">
-              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🟤</div>
+              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🍎</div>
               <h4 style="font-weight: 700; color: var(--text-main);" data-i18n="cls_bs_title">Bacterial Spot</h4>
               <p style="font-size: 0.85rem; color: var(--primary); font-weight: 600;" data-i18n="cls_bs_sub">Jivanu Dhabba Rog</p>
               <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.5rem;" data-i18n="cls_bs_desc">Patte par peele ghere ke saath chhote kaale-bhoore dhabbe.</p>
             </div>
           </a>
 
-          <a href="disease-details.html?disease=Tomato___early_blight" style="text-decoration: none;">
+          <a href="disease-details.html?disease=Corn_(maize)___Common_rust_" style="text-decoration: none;">
             <div class="card card-interactive" style="text-align: center; height: 100%;">
-              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🎯</div>
+              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🌽</div>
               <h4 style="font-weight: 700; color: var(--text-main);" data-i18n="cls_eb_title">Early Blight</h4>
               <p style="font-size: 0.85rem; color: var(--primary); font-weight: 600;" data-i18n="cls_eb_sub">Ageti Jhulsa Rog</p>
               <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.5rem;" data-i18n="cls_eb_desc">Neeche ke purane patton par gol chhalle jaise target dhabbe.</p>
             </div>
           </a>
 
-          <a href="disease-details.html?disease=Tomato___late_blight" style="text-decoration: none;">
+          <a href="disease-details.html?disease=Potato___Early_blight" style="text-decoration: none;">
             <div class="card card-interactive" style="text-align: center; height: 100%;">
-              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🌧️</div>
+              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🥔</div>
               <h4 style="font-weight: 700; color: var(--text-main);" data-i18n="cls_lb_title">Late Blight</h4>
               <p style="font-size: 0.85rem; color: var(--primary); font-weight: 600;" data-i18n="cls_lb_sub">Pacheti Jhulsa Rog</p>
               <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.5rem;" data-i18n="cls_lb_desc">Tezi se failne wale geele kaale dhabbe aur patte ke neeche safed fafund.</p>
             </div>
           </a>
 
-          <a href="disease-details.html?disease=Tomato___healthy" style="text-decoration: none;">
+          <a href="disease-details.html?disease=Tomato___bacterial_spot" style="text-decoration: none;">
             <div class="card card-interactive" style="text-align: center; height: 100%;">
-              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🌿</div>
-              <h4 style="font-weight: 700; color: var(--text-main);" data-i18n="cls_ht_title">Healthy Tomato</h4>
-              <p style="font-size: 0.85rem; color: var(--primary); font-weight: 600;" data-i18n="cls_ht_sub">Swasth Fasal</p>
-              <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.5rem;" data-i18n="cls_ht_desc">Bina kisi daag-dhabbe ke hari-bhari aur healthy pattiyan.</p>
+              <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">🦠</div>
+              <h4 style="font-weight: 700; color: var(--text-main);" data-i18n="cls_ht_title">Tomato Bacterial Spot</h4>
+              <p style="font-size: 0.85rem; color: var(--primary); font-weight: 600;" data-i18n="cls_ht_sub">Bacterial Leaf Spot</p>
+              <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.5rem;" data-i18n="cls_ht_desc">Small dark spots may develop yellow halos.</p>
             </div>
           </a>
         </div>
@@ -314,7 +313,6 @@
 
   <!-- Mobile Bottom Navigation -->
   <nav class="mobile-bottom-nav">
-    <a href="index.html" class="bottom-nav-item active"><span class="icon">🏠</span><span data-i18n="mnav_home">Home</span></a>
     <a href="dashboard.html" class="bottom-nav-item"><span class="icon">📊</span><span data-i18n="mnav_dashboard">Dashboard</span></a>
     <a href="upload.html" class="bottom-nav-item scan-btn"><div class="icon-circle">📷</div><span data-i18n="mnav_scan">Scan</span></a>
     <a href="treatment.html" class="bottom-nav-item"><span class="icon">💊</span><span data-i18n="mnav_agri_hub">Krishi Hub</span></a>
@@ -360,13 +358,41 @@
       const bVarieties = i18n.pick({ en: `${data.varieties.length} Varieties`, hi: `${data.varieties.length} किस्में`, hl: `${data.varieties.length} Kismein` });
       const btnVarieties = i18n.pick({ en: 'View All Varieties →', hi: 'सभी किस्में देखें →', hl: 'Saari Kismein Dekhein →' });
 
-      const hPests = i18n.pick({ en: '🐛 Pest & Vector IPM', hi: '🐛 कीट व वेक्टर नियंत्रण', hl: '🐛 Keet & Vector Control' });
+      const hPests = i18n.pick({ en: '🐛 Pest & Vector IPM', hi: '🐛 कीट व वेक्टर नियंत्रण', hl: '🐛 Keet Niyantran' });
       const bPests = i18n.pick({ en: `${data.pests.length} Pests`, hi: `${data.pests.length} कीट`, hl: `${data.pests.length} Keet` });
       const btnPests = i18n.pick({ en: 'View Pest Guide →', hi: 'कीट मार्गदर्शिका देखें →', hl: 'Keet Guide Dekhein →' });
 
       const hSchemes = i18n.pick({ en: '🏛️ Govt Schemes & Help', hi: '🏛️ सरकारी योजनाएं व सहायता', hl: '🏛️ Sarkari Yojnaein & Madad' });
       const bSchemes = i18n.pick({ en: `${data.schemes.length} Schemes`, hi: `${data.schemes.length} योजनाएं`, hl: `${data.schemes.length} Yojnaein` });
       const btnSchemes = i18n.pick({ en: 'View Schemes & Helpline →', hi: 'योजनाएं व हेल्पलाइन देखें →', hl: 'Yojnaein & Helpline Dekhein →' });
+      const pestNamesHl = {
+        whitefly: 'Safed Makhi (Leaf Curl Virus ki carrier)',
+        fruit_borer: 'Tamatar ka phal chhedak keet',
+        leaf_miner: 'Patta surangak keet',
+        thrips_mites: 'Thrips aur laal makdi'
+      };
+      const schemeDetailsHl = {
+        'PM-KISAN Samman Nidhi': {
+          name: 'PM-KISAN Samman Nidhi Yojana',
+          summary: '₹6,000 saalana, teen kiston mein seedhe bank khate mein.'
+        },
+        'Pradhan Mantri Fasal Bima Yojana (PMFBY)': {
+          name: 'Pradhan Mantri Fasal Bima Yojana',
+          summary: 'Baarish, olavrishti, sookha, keet aur katai ke baad ke nuksan par fasal bima.'
+        },
+        'PM Krishi Sinchayee Yojana (PMKSY — Per Drop More Crop)': {
+          name: 'PM Krishi Sinchai Yojana',
+          summary: 'Drip aur sprinkler sinchai lagane par 45% se 55% tak subsidy.'
+        },
+        'Soil Health Card & Kisan Credit Card (KCC)': {
+          name: 'Mitti Swasthya Card aur Kisan Credit Card',
+          summary: 'Mitti ki jaanch aur samay par chukaye gaye fasali loan par kam byaaj.'
+        },
+        'Kisan Call Centre (KCC) & e-NAM Mandi': {
+          name: 'Kisan Call Centre aur e-NAM Mandi',
+          summary: '1800-180-1551 par kisan salah aur e-NAM par online mandi bhav.'
+        }
+      };
 
       grid.innerHTML = `
         <div class="card card-interactive" style="border-top: 4px solid var(--primary);">
@@ -393,7 +419,7 @@
           <div style="display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.88rem;">
             ${topPests.map(p => `
               <div style="padding: 0.55rem; background: var(--bg-page); border-radius: var(--radius-sm);">
-                <strong>${ui.escapeHtml(lang === 'hi' ? p.nameHi : p.name)}</strong>
+                <strong>${ui.escapeHtml(lang === 'hi' ? p.nameHi : lang === 'hl' ? (pestNamesHl[p.id] || p.nameHi) : p.name)}</strong>
                 <div style="color: var(--text-muted); font-size: 0.8rem;">${ui.escapeHtml(p.scientificName || p.name)} • PHI: ${p.phiDays}d</div>
               </div>
             `).join('')}
@@ -409,8 +435,8 @@
           <div style="display: flex; flex-direction: column; gap: 0.6rem; font-size: 0.88rem;">
             ${topSchemes.map(s => `
               <div style="padding: 0.55rem; background: var(--bg-page); border-radius: var(--radius-sm);">
-                <strong>${ui.escapeHtml(lang === 'hi' ? s.nameHi : s.name)}</strong>
-                <div style="color: var(--text-muted); font-size: 0.8rem;">${ui.escapeHtml(lang === 'hi' ? s.name : (s.benefit || '').slice(0, 68) + '...')}</div>
+                <strong>${ui.escapeHtml(lang === 'hi' ? s.nameHi : lang === 'hl' ? (schemeDetailsHl[s.name] || {}).name || s.nameHi : s.name)}</strong>
+                <div style="color: var(--text-muted); font-size: 0.8rem;">${ui.escapeHtml(lang === 'hi' ? s.name : lang === 'hl' ? (schemeDetailsHl[s.name] || {}).summary || s.nameHi : (s.benefit || '').slice(0, 68) + '...')}</div>
               </div>
             `).join('')}
           </div>

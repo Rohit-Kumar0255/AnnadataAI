@@ -13,7 +13,7 @@
   <header class="navbar">
     <div class="container nav-container">
       <a href="index.html" class="brand-logo">
-        <div class="brand-icon">🌱</div>
+        <div class="brand-icon"><img class="brand-mark" src="images/multicrop-logo.svg" alt=""></div>
         <div>
           <span data-i18n="brand_name">AnnadataAI</span>
           <span class="brand-subtitle" data-i18n="brand_subtitle_reg">Kisan Registration</span>
@@ -78,17 +78,17 @@
 
           <div class="grid grid-2" style="gap: 1rem;">
             <div class="form-group">
+              <label class="form-label" for="reg-state">
+                <span data-i18n="reg_state">State / UT</span> <span style="color: var(--danger);">*</span>
+              </label>
+              <select id="reg-state" class="form-control" required></select>
+            </div>
+
+            <div class="form-group">
               <label class="form-label" for="reg-district">
                 <span data-i18n="reg_district">District / Jila</span> <span style="color: var(--danger);">*</span>
               </label>
               <select id="reg-district" class="form-control" required></select>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="reg-state">
-                <span data-i18n="reg_state">State / Rajya</span> <span style="color: var(--danger);">*</span>
-              </label>
-              <select id="reg-state" class="form-control" required></select>
             </div>
           </div>
 
@@ -146,48 +146,91 @@
   <script src="js/chatbot.js"></script>
   <script src="js/chatbot-widget.js"></script>
   <script>
-    const DISTRICTS = [
-      { value: 'Nashik', en: 'Nashik', hi: 'नाशिक', hl: 'Nashik' },
-      { value: 'Pune', en: 'Pune', hi: 'पुणे', hl: 'Pune' },
-      { value: 'Ahmednagar', en: 'Ahmednagar', hi: 'अहमदनगर', hl: 'Ahmednagar' },
-      { value: 'Solapur', en: 'Solapur', hi: 'सोलापुर', hl: 'Solapur' },
-      { value: 'Satara', en: 'Satara', hi: 'सतारा', hl: 'Satara' },
-      { value: 'Nagpur', en: 'Nagpur', hi: 'नागपुर', hl: 'Nagpur' },
-      { value: 'Jalgaon', en: 'Jalgaon', hi: 'जलगांव', hl: 'Jalgaon' },
-      { value: 'Kolar', en: 'Kolar', hi: 'कोलार', hl: 'Kolar' },
-      { value: 'Bengaluru', en: 'Bengaluru', hi: 'बेंगलुरु', hl: 'Bengaluru' },
-      { value: 'Chittoor', en: 'Chittoor', hi: 'चित्तूर', hl: 'Chittoor' },
-      { value: 'Madanapalle', en: 'Madanapalle', hi: 'मदनपल्ले', hl: 'Madanapalle' },
-      { value: 'Varanasi', en: 'Varanasi', hi: 'वाराणसी', hl: 'Varanasi' },
-      { value: 'Lucknow', en: 'Lucknow', hi: 'लखनऊ', hl: 'Lucknow' },
-      { value: 'Karnal', en: 'Karnal', hi: 'करनाल', hl: 'Karnal' },
-      { value: 'Indore', en: 'Indore', hi: 'इंदौर', hl: 'Indore' },
-      { value: 'Jaipur', en: 'Jaipur', hi: 'जयपुर', hl: 'Jaipur' },
-      { value: 'Patna', en: 'Patna', hi: 'पटना', hl: 'Patna' },
-      { value: 'Coimbatore', en: 'Coimbatore', hi: 'कोयंबटूर', hl: 'Coimbatore' },
-      { value: 'Other', en: 'Other District', hi: 'अन्य ज़िला', hl: 'Anya Jila / Other' }
-    ];
+    let INDIA_LOCATIONS = [];
+    const regSubmitButton = document.getElementById('reg-submit-btn');
+    regSubmitButton.disabled = true;
 
-    const STATES = [
-      { value: 'Maharashtra', en: 'Maharashtra', hi: 'महाराष्ट्र', hl: 'Maharashtra' },
-      { value: 'Karnataka', en: 'Karnataka', hi: 'कर्नाटक', hl: 'Karnataka' },
-      { value: 'Andhra Pradesh', en: 'Andhra Pradesh', hi: 'आंध्र प्रदेश', hl: 'Andhra Pradesh' },
-      { value: 'Uttar Pradesh', en: 'Uttar Pradesh', hi: 'उत्तर प्रदेश', hl: 'Uttar Pradesh' },
-      { value: 'Madhya Pradesh', en: 'Madhya Pradesh', hi: 'मध्य प्रदेश', hl: 'Madhya Pradesh' },
-      { value: 'Gujarat', en: 'Gujarat', hi: 'गुजरात', hl: 'Gujarat' },
-      { value: 'Haryana', en: 'Haryana', hi: 'हरियाणा', hl: 'Haryana' },
-      { value: 'Other', en: 'Other', hi: 'अन्य', hl: 'Anya / Other' }
-    ];
-
-    function populateLocationSelects() {
-      const lang = i18n.lang();
+    function populateDistrictSelect(preferredDistrict = '') {
       const dSel = document.getElementById('reg-district');
       const sSel = document.getElementById('reg-state');
-      const dPrev = dSel.value || 'Nashik';
-      const sPrev = sSel.value || 'Maharashtra';
+      const selectedState = INDIA_LOCATIONS.find(location => location.state === sSel.value);
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.disabled = true;
+      placeholder.textContent = i18n.pick({
+        en: 'Select a district',
+        hi: 'ज़िला चुनें',
+        hl: 'Jila select karein'
+      });
 
-      dSel.innerHTML = DISTRICTS.map(d => `<option value="${d.value}" ${d.value === dPrev ? 'selected' : ''}>${d[lang] || d.en}</option>`).join('');
-      sSel.innerHTML = STATES.map(s => `<option value="${s.value}" ${s.value === sPrev ? 'selected' : ''}>${s[lang] || s.en}</option>`).join('');
+      dSel.replaceChildren(placeholder);
+      if (!selectedState) return;
+
+      selectedState.districts.slice().sort((a, b) => a.localeCompare(b)).forEach(district => {
+        const option = document.createElement('option');
+        option.value = district;
+        option.textContent = district;
+        dSel.appendChild(option);
+      });
+
+      dSel.value = selectedState.districts.includes(preferredDistrict) ? preferredDistrict : '';
+      placeholder.selected = !dSel.value;
+    }
+
+    function populateLocationSelects() {
+      if (!INDIA_LOCATIONS.length) return;
+
+      const dSel = document.getElementById('reg-district');
+      const sSel = document.getElementById('reg-state');
+      const previousState = sSel.value;
+      const previousDistrict = dSel.value;
+      const targetState = previousState || 'Maharashtra';
+      const selectedState = INDIA_LOCATIONS.find(location => location.state === targetState)
+        || INDIA_LOCATIONS.find(location => location.state === 'Maharashtra')
+        || INDIA_LOCATIONS[0];
+
+      sSel.replaceChildren();
+      INDIA_LOCATIONS
+        .map(location => location.state)
+        .sort((a, b) => a.localeCompare(b))
+        .forEach(state => {
+          const option = document.createElement('option');
+          option.value = state;
+          option.textContent = state;
+          sSel.appendChild(option);
+        });
+
+      sSel.value = selectedState.state;
+      const preferredDistrict = previousState ? previousDistrict : 'Nashik';
+      populateDistrictSelect(selectedState.state === targetState ? preferredDistrict : '');
+    }
+
+    async function loadIndiaLocations() {
+      try {
+        const response = await fetch('data/india-states-districts.json');
+        if (!response.ok) throw new Error(`Location data request failed (${response.status})`);
+
+        const locations = await response.json();
+        const isValid = Array.isArray(locations) && locations.length > 0
+          && locations.every(location => typeof location.state === 'string'
+            && location.state.trim()
+            && Array.isArray(location.districts)
+            && location.districts.length > 0
+            && location.districts.every(district => typeof district === 'string' && district.trim()));
+        if (!isValid) throw new Error('Location data has an invalid state/district structure');
+
+        INDIA_LOCATIONS = locations;
+        document.getElementById('reg-state').addEventListener('change', () => populateDistrictSelect());
+        populateLocationSelects();
+        regSubmitButton.disabled = false;
+      } catch (error) {
+        console.error('Unable to load India state and district data:', error);
+        ui.showToast(i18n.pick({
+          en: 'State and district list could not be loaded. Please refresh and try again.',
+          hi: 'राज्य और ज़िले की सूची लोड नहीं हुई। कृपया रीफ़्रेश करके फिर कोशिश करें।',
+          hl: 'State aur district list load nahi hui. Refresh karke phir try karein.'
+        }), 'error', 10000);
+      }
     }
 
     function toggleSpecialization(role) {
@@ -239,7 +282,7 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', populateLocationSelects);
+    document.addEventListener('DOMContentLoaded', loadIndiaLocations);
     document.addEventListener('anna:langChange', populateLocationSelects);
   </script>
 </body>

@@ -155,17 +155,58 @@
   }
 }
 
-@media (max-width: 1180px) {
-  .nav-menu .nav-link {
-    padding-inline: 0.55rem;
+@media (max-width: 1450px) and (min-width: 769px) {
+  .nav-container {
+    gap: 0.45rem;
   }
 
-  .nav-container {
-    gap: 0.65rem;
+  .brand-logo {
+    gap: 0.5rem;
+    font-size: 1.2rem;
+  }
+
+  .nav-menu {
+    gap: 0.05rem;
+  }
+
+  .nav-link {
+    padding: 0.4rem 0.42rem;
+    font-size: 0.82rem;
+  }
+
+  .lang-switcher .ls-btn {
+    min-width: 36px;
+    padding-inline: 0.4rem;
+  }
+
+  .lang-switcher #ls-hl {
+    min-width: 58px;
+  }
+
+  #nav-auth-section {
+    flex-shrink: 0;
+  }
+
+  #nav-auth-section .nav-auth-controls {
+    gap: 0.4rem;
+  }
+
+  #nav-auth-section .nav-user-profile {
+    gap: 0.4rem;
+    padding: 0.25rem 0.4rem 0.25rem 0.25rem;
+  }
+
+  #nav-auth-section .nav-user-name {
+    max-width: 96px;
+  }
+
+  #nav-auth-section .nav-logout-btn {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.8rem;
   }
 
   .brand-subtitle {
-    max-width: 190px;
+    max-width: 150px;
   }
 }
 
@@ -202,8 +243,26 @@
     font-size: 0.78rem;
   }
 
-  #nav-auth-section .user-badge {
+  #nav-auth-section .nav-user-profile {
+    display: flex;
+    width: 36px;
+    height: 36px;
+    padding: 2px;
+  }
+
+  #nav-auth-section .nav-user-details {
     display: none;
+  }
+
+  #nav-auth-section .nav-user-avatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  #nav-auth-section .nav-logout-btn {
+    min-height: 34px;
+    padding: 0.35rem 0.55rem;
+    font-size: 0.78rem;
   }
 
   .lang-switcher,
@@ -269,8 +328,9 @@
   .chatbot-fab {
     bottom: 78px;
     right: 16px;
-    padding: 0.7rem 1rem;
-    font-size: 0.88rem;
+    width: 54px;
+    height: 54px;
+    padding: 0;
   }
 
   .chatbot-drawer {

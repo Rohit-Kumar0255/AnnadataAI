@@ -1,5 +1,3 @@
-__pycache__/
-.env
 
 # Environment & Secrets
 .env
@@ -8,14 +6,21 @@ __pycache__/
 **/.env.*
 !.env.example
 
-# Dependencies & Compiled Artifacts
-node_modules/
+# Python environments and cache
+.venv/
+venv/
+**/.venv/
+**/venv/
 __pycache__/
 *.pyc
 
-# Runtime logs & uploads
+# Node dependencies
+node_modules/
+**/node_modules/
+
+# Runtime logs
+*.log
+
+# Runtime uploads
 backend/uploads/*
 !backend/uploads/.gitkeep
-
-# Dataset
-dataset/raw/plantvillage/

@@ -55,9 +55,19 @@ const auth = {
       if (user.role === 'expert') roleKey = 'role_expert';
       if (user.role === 'admin') roleKey = 'role_admin';
       const roleLabel = typeof window.t === 'function' ? window.t(roleKey) : user.role;
+      const profileUrl = user.role === 'admin'
+        ? 'admin-dashboard.html'
+        : (user.role === 'expert' ? 'expert-dashboard.html' : 'dashboard.html');
+      const rawUserName = String(user.name || '').trim();
+      const userName = typeof ui !== 'undefined' ? ui.escapeHtml(rawUserName) : rawUserName;
+      const rawAvatarInitial = rawUserName.charAt(0).toUpperCase() || 'K';
+      const avatarInitial = typeof ui !== 'undefined' ? ui.escapeHtml(rawAvatarInitial) : rawAvatarInitial;
+      const profileLabel = window.i18n
+        ? window.i18n.pick({ en: 'User profile', hi: 'उपयोगकर्ता प्रोफ़ाइल', hl: 'Aapki profile' })
+        : 'User profile';
 
       navAuthContainer.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div class="nav-auth-controls">
           <!-- Notification Bell -->
           <div style="position: relative;" id="notification-bell-container">
             <button id="notification-bell-btn" onclick="ui.toggleNotifications()" data-i18n-title="nav_notifications" title="Notifications" style="background: var(--bg-surface); border: 1.5px solid var(--border-color); border-radius: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; font-size: 1.1rem; box-shadow: var(--shadow-sm);">
@@ -77,12 +87,14 @@ const auth = {
             </div>
           </div>
 
-          <div class="user-badge">
-            <span>👤</span>
-            <span>${user.name}</span>
-            <span class="badge badge-success" style="font-size: 0.7rem;" data-i18n="${roleKey}">${roleLabel}</span>
-          </div>
-          <button onclick="auth.logout()" class="btn btn-outline" style="padding: 0.4rem 0.85rem; min-height: 36px; font-size: 0.85rem;" data-i18n="nav_logout">
+          <a href="${profileUrl}" class="user-badge nav-user-profile" aria-label="${profileLabel}: ${userName}">
+            <span class="nav-user-avatar" aria-hidden="true">${avatarInitial}</span>
+            <span class="nav-user-details">
+              <span class="nav-user-name">${userName}</span>
+              <span class="nav-user-role" data-i18n="${roleKey}">${roleLabel}</span>
+            </span>
+          </a>
+          <button type="button" onclick="auth.logout()" class="btn btn-outline nav-logout-btn" data-i18n="nav_logout" data-i18n-aria="nav_logout">
             Logout
           </button>
         </div>
