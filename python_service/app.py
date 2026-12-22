@@ -18,14 +18,14 @@ import base64
 from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-sys.path.append(str(BASE_DIR / "scripts"))
+sys.path.append(str(BASE_DIR))
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel
 import uvicorn
 
-from inference import AnnadataPredictor
-from severity_analyzer import analyze_leaf_severity
+from scripts.inference import AnnadataPredictor
+from scripts.severity_analyzer import analyze_leaf_severity  # type: ignore[reportMissingImports]
 
 app = FastAPI(
     title="AnnadataAI Python Inference API",
