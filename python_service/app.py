@@ -18,6 +18,7 @@ import base64
 from typing import Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR / "scripts"))
 sys.path.append(str(BASE_DIR))
 
 from fastapi import FastAPI, HTTPException, Request
