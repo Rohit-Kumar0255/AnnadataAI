@@ -38,6 +38,10 @@ Requirements: Node.js/npm, Python with the packages used by the training and inf
 
 The backend and Python service must run on the same machine when using the local image-path handoff.
 
+### Persistent image storage on Render
+
+Uploaded leaf photos are stored on disk. To keep them available after a Render restart or redeploy, attach a persistent disk mounted at `/var/data` and set the service environment variable `UPLOAD_DIR=/var/data/uploads`. Existing photo records whose files were already lost from ephemeral storage need the farmer to upload the photo again.
+
 ## Tests
 
 From `backend/`, run `npm test`. The frontend page and multi-crop selector checks can also be run with:

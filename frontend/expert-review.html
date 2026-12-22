@@ -70,6 +70,9 @@
 
           <div style="background: #000; text-align: center; border-radius: var(--radius-md); overflow: hidden; max-height: 380px; margin-bottom: 1rem;">
             <img id="review-leaf-img" style="max-width: 100%; max-height: 380px; object-fit: contain;" alt="Leaf Photo">
+            <div id="review-leaf-img-fallback" role="status" style="display: none; padding: 1.5rem; color: #fff;">
+              This photo is not available in server storage. Ask the farmer to upload it again.
+            </div>
           </div>
 
           <div style="background: var(--primary-surface); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1rem;">
@@ -257,7 +260,17 @@
           const fn = imgUrl.split(/uploads[\\\/]/).pop();
           imgUrl = `/uploads/${fn}`;
         }
-        document.getElementById('review-leaf-img').src = imgUrl;
+        const reviewImage = document.getElementById('review-leaf-img');
+        const imageFallback = document.getElementById('review-leaf-img-fallback');
+        reviewImage.onerror = () => {
+          reviewImage.style.display = 'none';
+          imageFallback.style.display = 'block';
+        };
+        if (imgUrl) {
+          reviewImage.src = imgUrl;
+        } else {
+          imageFallback.style.display = 'block';
+        }
 
         // AI Info
         if (c.diagnosisId) {

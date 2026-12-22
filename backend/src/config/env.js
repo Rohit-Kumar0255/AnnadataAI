@@ -20,6 +20,6 @@ module.exports = {
   JWT_SECRET: process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? undefined : 'annadata_dev_jwt_secret_2026'),
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   PYTHON_INFERENCE_URL: process.env.PYTHON_INFERENCE_URL || 'http://127.0.0.1:5001',
-  UPLOAD_DIR: path.resolve(__dirname, '../../uploads'),
+  UPLOAD_DIR: path.resolve(process.env.UPLOAD_DIR || path.resolve(__dirname, '../../uploads')),
   MAX_FILE_SIZE_BYTES: 5 * 1024 * 1024
 };

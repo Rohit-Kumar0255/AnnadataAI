@@ -61,6 +61,7 @@ const diagnosisHtml = fs.readFileSync(path.join(frontendDir, 'diagnosis.html'), 
 const indexHtml = fs.readFileSync(path.join(frontendDir, 'index.html'), 'utf8');
 const registerHtml = fs.readFileSync(path.join(frontendDir, 'register.html'), 'utf8');
 const chatbotHtml = fs.readFileSync(path.join(frontendDir, 'chatbot.html'), 'utf8');
+const expertReviewHtml = fs.readFileSync(path.join(frontendDir, 'expert-review.html'), 'utf8');
 const authJs = fs.readFileSync(path.join(frontendDir, 'js/auth.js'), 'utf8');
 const uiJs = fs.readFileSync(path.join(frontendDir, 'js/ui.js'), 'utf8');
 const chatbotJs = fs.readFileSync(path.join(frontendDir, 'js/chatbot.js'), 'utf8');
@@ -100,6 +101,9 @@ assert(chatbotHtml.includes('id="lang-btn-hl"') && chatbotHtml.includes("setLang
 assert(chatbotHtml.includes("document.addEventListener('anna:langChange'"), 'Chatbot language must stay in sync with the global language selector');
 assert(chatbotHtml.includes('Wheat crop disease') && chatbotHtml.includes('Soil health'), 'Chatbot topics must not be limited to tomato');
 assert(chatbotJs.includes("['en', 'hi', 'hl']") && chatbotJs.includes("lang === 'hl'"), 'Chatbot client must persist and display Hinglish');
+assert(expertReviewHtml.includes("api.get('/api/agri-data/all-treatments')"), 'Expert diagnosis selector must load diagnoses for all supported crops');
+assert(expertReviewHtml.includes('createElement(\'optgroup\')'), 'Expert diagnosis selector must group options by crop');
+assert(expertReviewHtml.includes('review-leaf-img-fallback') && expertReviewHtml.includes('reviewImage.onerror'), 'Expert review must show a clear message when its uploaded photo is unavailable');
 
 function getLanguageKeys(language, nextLanguage) {
   const start = i18nSource.indexOf(`  ${language}: {`);
