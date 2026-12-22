@@ -254,6 +254,8 @@
     let INDIA_LOCATIONS = [];
     let currentWeatherState = user ? (user.state || 'Maharashtra') : 'Maharashtra';
     let currentWeatherDistrict = user ? (user.district || 'Nashik') : 'Nashik';
+    let currentWeatherGpsCoordinates = null;
+    let cropLoadRequestId = 0;
 
     let cachedCrops = null;
     let cachedDiagnoses = null;
@@ -268,15 +270,18 @@
             ui.showToast(i18n.t('weather_select_location'), 'error');
           });
 
+        const requestId = ++cropLoadRequestId;
         const cropRes = await api.get('/api/crops');
-        cachedCrops = cropRes.crops || [];
-        renderCrops(cachedCrops);
+        if (requestId === cropLoadRequestId) {
+          cachedCrops = cropRes.crops || [];
+          renderCrops(cachedCrops);
+          document.getElementById('stat-plots').textContent = cropRes.count || 0;
+        }
 
         const diagRes = await api.get('/api/diagnosis/history?limit=10');
         cachedDiagnoses = diagRes.diagnoses || [];
         renderRecentScans(cachedDiagnoses);
 
-        document.getElementById('stat-plots').textContent = cropRes.count || 0;
         document.getElementById('stat-scans').textContent = diagRes.total || 0;
 
         const pendingCount = cachedDiagnoses.filter(d => d.expertReviewRequested && (!d.expertReviewId || d.expertReviewId.status === 'pending' || d.expertReviewId.status === 'assigned')).length;
@@ -330,7 +335,17 @@
     }
 
     function updateFarmerLocationLabel() {
-      document.getElementById('farmer-location').textContent = `${currentWeatherDistrict}, ${currentWeatherState}`;
+      const locationLabel = document.getElementById('farmer-location');
+      if (currentWeatherGpsCoordinates) {
+        const { lat, lon } = currentWeatherGpsCoordinates;
+        locationLabel.textContent = `GPS: ${formatGpsCoordinates(lat, lon)}`;
+        return;
+      }
+      locationLabel.textContent = `${currentWeatherDistrict}, ${currentWeatherState}`;
+    }
+
+    function formatGpsCoordinates(lat, lon) {
+      return `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(2)}°${lon >= 0 ? 'E' : 'W'}`;
     }
 
     function renderInfoRequestBanner() {
@@ -385,10 +400,12 @@
           ui.hideLoading();
           const lat = position.coords.latitude;
           const lon = position.coords.longitude;
+          currentWeatherGpsCoordinates = { lat, lon };
+          updateFarmerLocationLabel();
           ui.showToast(i18n.pick({
-            en: `GPS location (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
-            hi: `GPS स्थान (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`,
-            hl: `GPS location (${lat.toFixed(2)}°N, ${lon.toFixed(2)}°E)`
+            en: `GPS location (${formatGpsCoordinates(lat, lon)})`,
+            hi: `GPS स्थान (${formatGpsCoordinates(lat, lon)})`,
+            hl: `GPS location (${formatGpsCoordinates(lat, lon)})`
           }), 'success');
           await loadWeather(null, lat, lon);
         },
@@ -404,6 +421,7 @@
       const selectedRegion = INDIA_LOCATIONS.find(location => location.state === state);
       if (!selectedRegion) return;
 
+      currentWeatherGpsCoordinates = null;
       currentWeatherState = selectedRegion.state;
       if (!selectedRegion.districts.includes(currentWeatherDistrict)) {
         currentWeatherDistrict = selectedRegion.districts[0];
@@ -413,6 +431,7 @@
     }
 
     function changeWeatherDistrict(district) {
+      currentWeatherGpsCoordinates = null;
       currentWeatherDistrict = district;
       updateFarmerLocationLabel();
       loadWeather(district, null, null, currentWeatherState);
@@ -467,6 +486,9 @@
       document.getElementById('stat-fungal').textContent = `${localizeRisk(overall)} ${riskWord}`;
 
       const bannerContainer = document.getElementById('weather-banner-container');
+      const weatherLocationLabel = currentWeatherGpsCoordinates
+        ? i18n.pick({ en: 'Current GPS location', hi: 'वर्तमान GPS स्थान', hl: 'Current GPS location' })
+        : `${intel.location.district}, ${intel.location.state}`;
       const selectedRegion = INDIA_LOCATIONS.find(location => location.state === currentWeatherState);
       const stateOptions = INDIA_LOCATIONS.map(location =>
         `<option value="${ui.escapeHtml(location.state)}" ${location.state === currentWeatherState ? 'selected' : ''}>${ui.escapeHtml(location.state)}</option>`
@@ -485,7 +507,7 @@
               <div>
                 <h3 style="font-size: 1.25rem; font-weight: 700; color: #f8fafc; margin: 0;">${i18n.t('weather_title')}</h3>
                 <div style="font-size: 0.85rem; color: #94a3b8;">
-                  ${ui.escapeHtml(intel.location.district)}, ${ui.escapeHtml(intel.location.state)} • ${intel.location.coordinates.lat.toFixed(2)}°N, ${intel.location.coordinates.lon.toFixed(2)}°E (${i18n.t(sourceKey)})
+                  ${ui.escapeHtml(weatherLocationLabel)} • ${intel.location.coordinates.lat.toFixed(2)}°N, ${Math.abs(intel.location.coordinates.lon).toFixed(2)}°${intel.location.coordinates.lon >= 0 ? 'E' : 'W'} (${i18n.t(sourceKey)})
                 </div>
               </div>
             </div>

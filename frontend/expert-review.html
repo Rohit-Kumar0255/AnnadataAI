@@ -127,10 +127,7 @@
             <div class="form-group">
               <label class="form-label" for="expert-diagnosis">Verified Pathogen Diagnosis *</label>
               <select id="expert-diagnosis" class="form-control" required>
-                <option value="Tomato___bacterial_spot">Tomato — Bacterial Leaf Spot (Xanthomonas)</option>
-                <option value="Tomato___early_blight">Tomato — Early Blight (Alternaria solani)</option>
-                <option value="Tomato___late_blight">Tomato — Late Blight (Phytophthora infestans)</option>
-                <option value="Tomato___healthy">Tomato — Healthy Foliage / Abiotic Issue</option>
+                <option value="" disabled selected>Loading crop diagnoses...</option>
               </select>
             </div>
 
@@ -190,6 +187,42 @@
     const urlParams = new URLSearchParams(window.location.search);
     const caseId = urlParams.get('id');
 
+    async function loadDiagnosisOptions(selectedDiagnosis) {
+      const select = document.getElementById('expert-diagnosis');
+      const res = await api.get('/api/agri-data/all-treatments');
+      if (!Array.isArray(res.treatments) || res.treatments.length === 0) {
+        throw new Error('The crop diagnosis catalog is empty or invalid.');
+      }
+
+      const groups = new Map();
+      res.treatments.forEach(treatment => {
+        if (!treatment.cropName || !treatment.diseaseName) return;
+        if (!groups.has(treatment.cropName)) groups.set(treatment.cropName, []);
+        groups.get(treatment.cropName).push(treatment);
+      });
+
+      select.replaceChildren();
+      groups.forEach((treatments, cropName) => {
+        const group = document.createElement('optgroup');
+        group.label = cropName;
+        treatments.forEach(treatment => {
+          const option = document.createElement('option');
+          option.value = treatment.diseaseName;
+          option.textContent = treatment.commonNameEn || treatment.commonName || treatment.diseaseName.split('___').pop().replace(/_/g, ' ');
+          group.appendChild(option);
+        });
+        select.appendChild(group);
+      });
+
+      if (selectedDiagnosis && !Array.from(select.options).some(option => option.value === selectedDiagnosis)) {
+        const option = document.createElement('option');
+        option.value = selectedDiagnosis;
+        option.textContent = selectedDiagnosis.split('___').pop().replace(/_/g, ' ');
+        select.appendChild(option);
+      }
+      if (selectedDiagnosis) select.value = selectedDiagnosis;
+    }
+
     if (!caseId) {
       alert('No review case ID provided.');
       window.location.href = 'expert-dashboard.html';
@@ -231,8 +264,12 @@
           document.getElementById('ai-pred-class').textContent = c.diagnosisId.diseaseName;
           document.getElementById('ai-pred-conf').textContent = `${((c.diagnosisId.confidenceScore || 0) * 100).toFixed(1)}% (${c.diagnosisId.confidenceTier})`;
           document.getElementById('ai-pred-sev').textContent = `${c.diagnosisId.severityAssessment.severityPercentage.toFixed(1)}% (${c.diagnosisId.severityAssessment.severityCategory})`;
-          document.getElementById('expert-diagnosis').value = c.diagnosisId.diseaseName;
         }
+
+        const selectedDiagnosis = c.status === 'completed' && c.expertDiagnosis
+          ? c.expertDiagnosis
+          : (c.diagnosisId ? c.diagnosisId.diseaseName : '');
+        await loadDiagnosisOptions(selectedDiagnosis);
 
         document.getElementById('farmer-query-text').textContent = c.farmerQuery || 'Uncertain AI confidence score; automated triage routing.';
 
@@ -254,7 +291,6 @@
 
         // Populate existing review if already completed
         if (c.status === 'completed') {
-          document.getElementById('expert-diagnosis').value = c.expertDiagnosis || '';
           document.getElementById('expert-notes').value = c.expertNotes || '';
           document.getElementById('expert-treatment').value = c.recommendedTreatment || '';
           document.getElementById('submit-review-btn').textContent = 'Update Agronomist Review';
